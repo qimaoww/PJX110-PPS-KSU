@@ -34,8 +34,7 @@ export function mountUfcs({busy, setBusy}) {
     set('ufcsHint', 'textContent', notice || (!state.valid ? (data.message || '接口不可用，请刷新检查。')
       : !state.configValid ? '设置读取异常，请重新设置。'
       : state.bootApply && !state.overridden ? '当前跟随系统，下次开机自动关闭 UFCS。'
-      : state.bootApply ? '重启后自动关闭 UFCS，不刷写分区。'
-      : '立即生效，不刷写分区。'));
+      : ''));
   }
   async function refresh(keepNotice = false) {
     if (changing) return;

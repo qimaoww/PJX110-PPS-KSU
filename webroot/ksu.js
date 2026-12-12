@@ -6,6 +6,10 @@ function unique(prefix) {
 
 function run(command, options, timeoutMs) {
   return new Promise((resolve, reject) => {
+    if (typeof ksu === 'undefined' || typeof ksu.exec !== 'function') {
+      reject(new Error('未连接 KernelSU'));
+      return;
+    }
     const cb = unique("exec");
     let timer = null;
     window[cb] = (errno, stdout, stderr) => {

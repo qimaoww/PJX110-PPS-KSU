@@ -137,6 +137,37 @@ type report struct {
 	Operations      []uint64 `json:"operations"`
 }
 
+var versionName = regexp.MustCompile(`^(PJX110_[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\(CN01\)$`)
+
+func (r *report) readMetadata(meta []byte) error {
+	values := map[string]string{}
+	for _, line := range strings.Split(string(meta), "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if ok {
+			if _, exists := values[k]; exists {
+				return fmt.Errorf("duplicate metadata key %q", k)
+			}
+			values[k] = v
+		}
+	}
+	// Only use a strictly matched CN01 version from the embedded metadata
+	// for standalone ZIPs. The archive filename is not authoritative.
+	if r.Firmware == "" {
+		match := versionName.FindStringSubmatch(values["version_name"])
+		if match == nil {
+			return fmt.Errorf("missing or invalid PJX110 CN01 version_name")
+		}
+		r.Firmware = match[1]
+	}
+	major := strings.Split(strings.TrimPrefix(r.Firmware, "PJX110_"), ".")[0]
+	if values["ota-type"] != "AB" || !strings.Contains(values["post-build"], "/PJX110/OP5D06L1:"+major+"/") {
+		return fmt.Errorf("device/Android-major mismatch")
+	}
+	r.PostBuild = values["post-build"]
+	r.PostIncremental = values["post-build-incremental"]
+	return nil
+}
+
 func extract(path, firmware, outDir string) (report, error) {
 	r := report{Firmware: firmware, ZIP: path}
 	file, err := os.Open(path)
@@ -164,6 +195,9 @@ func extract(path, firmware, outDir string) (report, error) {
 			payload = f
 		}
 		if f.Name == "META-INF/com/android/metadata" {
+			if metadata != nil {
+				return r, fmt.Errorf("duplicate OTA metadata")
+			}
 			metadata = f
 		}
 	}
@@ -182,19 +216,9 @@ func extract(path, firmware, outDir string) (report, error) {
 	if err != nil || len(meta) > 65536 {
 		return r, fmt.Errorf("invalid OTA metadata")
 	}
-	values := map[string]string{}
-	for _, line := range strings.Split(string(meta), "\n") {
-		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
-		if ok {
-			values[k] = v
-		}
+	if err := r.readMetadata(meta); err != nil {
+		return r, err
 	}
-	major := strings.Split(strings.TrimPrefix(firmware, "PJX110_"), ".")[0]
-	if values["ota-type"] != "AB" || !strings.Contains(values["post-build"], "/PJX110/") || !strings.Contains(values["post-build"], "OP5D06L1:"+major+"/") {
-		return r, fmt.Errorf("device/Android-major mismatch")
-	}
-	r.PostBuild = values["post-build"]
-	r.PostIncremental = values["post-build-incremental"]
 	offset, err := payload.DataOffset()
 	if err != nil {
 		return r, err
@@ -393,7 +417,7 @@ func extract(path, firmware, outDir string) (report, error) {
 	}
 	r.Size = size
 	r.SHA256 = hex.EncodeToString(sum[:])
-	r.Image = filepath.Join(outDir, "dtbo_"+strings.ReplaceAll(strings.TrimPrefix(firmware, "PJX110_"), ".", "_")+"_stock.img")
+	r.Image = filepath.Join(outDir, "dtbo_"+strings.ReplaceAll(strings.TrimPrefix(r.Firmware, "PJX110_"), ".", "_")+"_stock.img")
 	if old, err := os.Stat(r.Image); err == nil && !old.Mode().IsRegular() {
 		return r, fmt.Errorf("output is not an image file")
 	}
@@ -405,16 +429,43 @@ func extract(path, firmware, outDir string) (report, error) {
 
 func main() {
 	root := flag.String("rom-dir", "", "ROM directory")
+	rom := flag.String("rom-zip", "", "single full OTA ZIP with embedded version_name")
 	out := flag.String("out-dir", "", "DTBO-only output directory")
 	flag.Parse()
-	if *root == "" || *out == "" {
+	if (*root == "") == (*rom == "") || *out == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
 	if err := os.MkdirAll(*out, 0755); err != nil {
 		panic(err)
 	}
-	dirs, err := os.ReadDir(*root)
+	var reports []report
+	failed := false
+	if *rom != "" {
+		result, err := extract(*rom, "", *out)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		reports = append(reports, result)
+		fmt.Printf("OK %s %s ops=%v\n", result.Firmware, result.SHA256, result.Operations)
+	} else {
+		reports, failed = extractDirectory(*root, *out)
+	}
+	encoded, err := json.MarshalIndent(reports, "", "  ")
+	if err != nil {
+		panic(err)
+	}
+	if err = os.WriteFile(filepath.Join(*out, "rom-dtbo.json"), append(encoded, '\n'), 0644); err != nil {
+		panic(err)
+	}
+	if failed {
+		os.Exit(1)
+	}
+}
+
+func extractDirectory(root, out string) ([]report, bool) {
+	dirs, err := os.ReadDir(root)
 	if err != nil {
 		panic(err)
 	}
@@ -429,13 +480,13 @@ func main() {
 		if match == nil {
 			continue
 		}
-		zips, err := filepath.Glob(filepath.Join(*root, dir.Name(), "*.zip"))
+		zips, err := filepath.Glob(filepath.Join(root, dir.Name(), "*.zip"))
 		if err != nil || len(zips) != 1 {
 			fmt.Fprintf(os.Stderr, "%s: expected one ROM ZIP\n", dir.Name())
 			failed = true
 			continue
 		}
-		result, err := extract(zips[0], match[1], *out)
+		result, err := extract(zips[0], match[1], out)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "FAIL %s: %v\n", match[1], err)
 			failed = true
@@ -444,14 +495,5 @@ func main() {
 		reports = append(reports, result)
 		fmt.Printf("OK %s %s ops=%v\n", match[1], result.SHA256, result.Operations)
 	}
-	encoded, err := json.MarshalIndent(reports, "", "  ")
-	if err != nil {
-		panic(err)
-	}
-	if err = os.WriteFile(filepath.Join(*out, "rom-dtbo.json"), append(encoded, '\n'), 0644); err != nil {
-		panic(err)
-	}
-	if failed {
-		os.Exit(1)
-	}
+	return reports, failed
 }

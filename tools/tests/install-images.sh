@@ -55,7 +55,13 @@ run_install 16_500 "$REPO/images/dtbo_16_500_stock.img" || fail install-16-500
 run_install 1301 "$REPO/images/dtbo_1301_stock.img" || fail install-1301-stock
 run_install 1301 "$REPO/images/dtbo_1301_pps33.img" || fail install-1301-pps33
 run_install 1301 "$REPO/images/dtbo_1301_pps55.img" || fail install-1301-pps55
-run_install unknown "$REPO/investigation/sim_unknown_stock.img" || fail install-unknown
+for target in stock pps33 pps55; do
+  run_install 17_200 "$REPO/images/dtbo_17_200_$target.img" || fail "install-17-200-$target"
+done
+# Keep the unknown-hash fixture self-contained, including on fresh checkouts.
+cp "$REPO/images/dtbo_17_200_stock.img" "$SIM/unknown.img" || fail unknown-fixture
+printf 'X' | dd of="$SIM/unknown.img" bs=1 count=1 conv=notrunc 2>/dev/null || fail unknown-hash
+run_install unknown "$SIM/unknown.img" || fail install-unknown
 CONFLICT=1
 run_install conflict "$REPO/images/dtbo_15_500_stock.img" || fail install-conflicting-slots
 echo 'installation image-set simulation OK'

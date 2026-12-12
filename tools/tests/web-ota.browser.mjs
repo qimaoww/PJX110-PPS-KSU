@@ -8,11 +8,12 @@ const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PPS_NODE_MODULES
   ? resolve(process.env.PPS_NODE_MODULES, 'playwright') : 'playwright');
 const root = resolve('webroot');
+const rom17 = JSON.parse(await readFile('FIRMWARES.json','utf8')).find(row => row.family === '17_200');
 const server = createServer(async (req, res) => {
   const file = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
   if (!file.startsWith(root + sep)) { res.writeHead(403).end(); return; }
   try {
-    res.setHeader('Content-Type', {'.js':'text/javascript','.html':'text/html','.css':'text/css'}[extname(file)] || 'application/octet-stream');
+    res.setHeader('Content-Type', {'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml'}[extname(file)] || 'application/octet-stream');
     res.end(await readFile(file));
   } catch { res.writeHead(404).end(); }
 });
@@ -20,6 +21,17 @@ await new Promise(done => server.listen(0, '127.0.0.1', done));
 let browser;
 try {
   browser = await chromium.launch({headless:true});
+  const offline = await browser.newPage({viewport:{width:320,height:700},colorScheme:'dark'});
+  await offline.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+  await offline.waitForFunction(()=>!document.querySelector('#refreshBtn').disabled && !document.querySelector('#bridgeNotice').hidden);
+  assert.equal(await offline.locator('#pbat').innerText(),'—');
+  assert.equal(await offline.locator('#ufcsHint').innerText(),'未连接 KernelSU');
+  for (const id of ['fullModeBtn','patchModeBtn','pps33Btn','pps55Btn','stockBtn','ufcsDisable','ufcsBoot']) {
+    assert.equal(await offline.locator('#'+id).isDisabled(),true);
+  }
+  assert.equal(await offline.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await offline.screenshot({path:'investigation/webui-qa/disconnected-320.png',fullPage:true});
+  await offline.close();
   for (const width of [360, 1280]) {
     const page = await browser.newPage({viewport:{width,height:900}});
     const errors = [];
@@ -101,7 +113,7 @@ try {
     assert.equal(await page.locator('#confirmDialog').evaluate(d=>d.open && !d.matches(':modal')),true);
     await page.locator('.control').screenshot({path:`investigation/webui-qa/mode-inline-${width}.png`,animations:'disabled'});
     await page.emulateMedia({reducedMotion:'reduce'});
-    assert.equal(await page.locator('.dialog-inner').evaluate(n=>getComputedStyle(n).animationName),'none');
+    assert.equal(await page.locator('#confirmDialog .dialog-inner').evaluate(n=>getComputedStyle(n).animationName),'none');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#fullModeBtn').evaluate(n=>n===document.activeElement),true);
     await page.emulateMedia({reducedMotion:'no-preference'});
@@ -139,6 +151,37 @@ try {
     assert.deepEqual(await page.evaluate(()=>window.__commands.filter(c=>/select_static_full|toggle\.sh|promote_full|patch_mode/.test(c))),
       Array(2).fill(`sh '/data/adb/modules/PJX110_PPS_KSU/bin/select_static_full.sh' '_a' '${'a'.repeat(64)}'`));
     await page.locator('.control').screenshot({path:`investigation/webui-qa/stock-400-full-selected-${width}.png`});
+    // Experimental static firmware must keep the warning and a separate,
+    // cancellable write confirmation, even when the patch driver is absent.
+    await page.evaluate(rom => Object.assign(window.__state, {
+      system_firmware:rom.firmware, dtbo_family:rom.firmware,
+      sha256:rom.stock_sha, stock_sha:rom.stock_sha, patch_driver_compatible:'0',
+      patch_can_enable:'0', full_stock_patch_available:'0'
+    }), rom17);
+    await page.locator('#verifyBtn').click();
+    await page.waitForFunction(() => !document.querySelector('#verifyBtn').disabled);
+    assert.equal(await page.locator('#dtboFamily').textContent(),rom17.firmware);
+    assert.equal(await page.locator('#modeHint').isVisible(),false);
+    assert.equal(await page.locator('#rebootHint').isVisible(),false);
+    assert.equal(await page.locator('#ufcsHint').isVisible(),false);
+    for (const [id, text] of [['dtboHelp',/只写当前槽 DTBO/], ['ufcsHelp',/立即生效，不写分区/]]) {
+      const trigger = page.locator(`[aria-controls="${id}"]`);
+      await trigger.click();
+      const help = page.locator('#'+id);
+      assert.equal(await help.evaluate(d=>d.matches(':modal')),true);
+      assert.match(await help.innerText(),text);
+      assert.equal(await page.locator('#confirmDialog').isVisible(),false);
+      if (id === 'dtboHelp') await page.keyboard.press('Escape');
+      else await help.locator('button').click();
+      assert.equal(await help.isVisible(),false);
+      assert.equal(await trigger.evaluate(n=>n===document.activeElement),true);
+    }
+    assert.equal(await page.locator('#fullModeBtn').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#patchModeBtn').isDisabled(),true);
+    await page.locator('#pps55Btn').click();
+    assert.match(await page.locator('#confirmText').innerText(),/未经实机验证.*5A PPS.*重启/);
+    await page.locator('#cancelBtn').click();
+    assert.equal(await page.evaluate(()=>window.__commands.some(c=>c.includes('toggle.sh'))),false);
     await page.evaluate(d=>{window.__state=d;},otaState);
     await page.locator('#verifyBtn').click();
     await page.waitForFunction(()=>document.querySelector('#patchModeBtn').textContent==='检测并使用补丁' && !document.querySelector('#verifyBtn').disabled);

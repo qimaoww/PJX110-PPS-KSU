@@ -50,10 +50,8 @@ export function modeHint(state) {
   if (['stock_idle','full_static'].includes(state.mode) && !state.staticComplete) return state.canEnable
     ? '镜像集缺失：重装模块，或检测后使用补丁模式。' : '当前版本镜像集缺失，请重装模块提取。';
   if (['patch', 'full_dynamic'].includes(state.mode) && !state.dynamicOk) return state.canRecheck ? '原厂已恢复；可在详情中重检补丁。' : '动态资源异常，仅可恢复原厂。';
-  if (state.profile === 'pps33' || state.profile === 'pps55') return '切换管理模式前，请先恢复原厂 DTBO。';
-  if (state.mode === 'stock_idle' && state.canEnable && state.canSelectStatic) return '先选模式，再选 33W 或 55W。';
-  if (state.mode === 'stock_idle' && state.canSelectStatic) return '内置全分区可用；补丁模式未通过校验。';
-  if (state.canEnable || state.canPromote) return '当前为原厂 DTBO，可手动切换管理模式。';
+  // The help dialog covers normal operation. Keep blockers in the main view.
+  if (state.canSelectStatic || state.canEnable || state.canPromote || state.canProfile('stock') || state.canProfile('pps33')) return '';
   if (!state.toolsOk) return '补丁工具或模板校验失败，请重装模块。';
   if (!state.driverOk) return '未检测到受支持的 PPS 驱动，不能切换模式。';
   return '原厂镜像集或槽位登记未通过校验，不能切换模式。';

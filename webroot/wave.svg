@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 358 181" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="beam" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#9ccaff" stop-opacity=".36"/>
+      <stop offset=".22" stop-color="#9ccaff" stop-opacity=".04"/>
+      <stop offset=".56" stop-color="#b3e8ff" stop-opacity=".35"/>
+      <stop offset=".78" stop-color="#a9deff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#c6f6ff" stop-opacity=".54"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#beam)" stroke-width=".65">
+    <path d="M0 148C80 221 135 118 204 146S310 180 358 68"/>
+    <path d="M0 150C80 219 135 121 204 147S310 175 358 66"/>
+    <path d="M0 152C80 217 135 124 204 148S310 170 358 64"/>
+    <path d="M0 154C80 215 135 127 204 149S310 165 358 62"/>
+    <path d="M0 156C80 213 135 130 204 150S310 160 358 60"/>
+    <path d="M0 158C80 211 135 133 204 151S310 155 358 58"/>
+    <path d="M0 160C80 209 135 136 204 152S310 150 358 56"/>
+    <path d="M0 162C80 207 135 139 204 153S310 145 358 54"/>
+    <path d="M0 164C80 205 135 142 204 154S310 140 358 52"/>
+    <path d="M0 166C80 203 135 145 204 155S310 135 358 50"/>
+    <path d="M0 168C80 201 135 148 204 156S310 130 358 48"/>
+    <path d="M0 170C80 199 135 151 204 157S310 125 358 46"/>
+    <path d="M0 172C80 197 135 154 204 158S310 120 358 44"/>
+    <path d="M0 174C80 195 135 157 204 159S310 115 358 42"/>
+    <path d="M0 176C80 193 135 160 204 160S310 110 358 40"/>
+    <path d="M0 178C80 191 135 163 204 161S310 105 358 38"/>
+    <path d="M0 180C80 189 135 166 204 162S310 100 358 36"/>
+    <path d="M0 182C80 187 135 169 204 163S310 95 358 34"/>
+    <path d="M0 184C80 185 135 172 204 164S310 90 358 32"/>
+    <path d="M0 186C80 183 135 175 204 165S310 85 358 30"/>
+    <path d="M0 188C80 181 135 178 204 166S310 80 358 28"/>
+  </g>
+</svg>

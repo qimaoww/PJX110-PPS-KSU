@@ -1,6 +1,6 @@
 #!/system/bin/sh
 ui_print "----------------------------------------"
-ui_print " Ace 3 Pro PPS v1.2.2"
+ui_print " Ace 3 Pro PPS v1.2.3"
 ui_print "----------------------------------------"
 
 MODDIR="$MODPATH"

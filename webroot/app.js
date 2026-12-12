@@ -32,6 +32,7 @@ function showLog(title, output) {
 function markTelemetryStale(message = '读取失败') {
   setText('lastRefresh', lastTelemetryAt ? `${message} · 上次读数` : message);
   chip('chargeStatus', message, 'bad');
+  $('batteryRing').classList.remove('charging');
 }
 function renderTelemetry(data) {
   const t = telemetry(data);
@@ -39,7 +40,11 @@ function renderTelemetry(data) {
   setText('pbat', fmt(t.power));
   setText('capacity', dash(t.capacity));
   const level = `${t.capacity ?? 0}%`;
-  if ($('batteryRing').style.getPropertyValue('--level') !== level) $('batteryRing').style.setProperty('--level', level);
+  const ring = $('batteryRing');
+  ring.classList.toggle('charging', t.tone === 'good');
+  if (t.capacity === null) ring.removeAttribute('aria-valuenow');
+  else if (ring.getAttribute('aria-valuenow') !== String(t.capacity)) ring.setAttribute('aria-valuenow', String(t.capacity));
+  if (ring.style.getPropertyValue('--level') !== level) ring.style.setProperty('--level', level);
   setText('powerLabel', t.powerEstimated ? '电池功率 · 估算' : '电池功率');
   setText('protocol', t.proto);
   setText('temp', fmt(t.temp, 1));
@@ -107,11 +112,12 @@ function renderControls() {
   $('patchModeBtn').setAttribute('aria-pressed', String(controls.mode === 'patch'));
   $('fullModeBtn').setAttribute('aria-pressed', String(full));
   $('patchModeBtn').disabled = locked || !controls.canEnable;
-  setText('patchModeBtn', controls.otaPatch ? '检测并使用补丁' : '补丁模式');
+  setText('patchModeText', controls.otaPatch ? '检测并使用补丁' : '补丁模式');
   $('fullModeBtn').disabled = locked || !(controls.canSelectStatic || controls.canPromote);
   $('modeHint').hidden = Boolean(pending && pending.type !== 'profile');
   setText('modeHint', phase || (dtboBusy ? '正在校验 DTBO…' : dtboReadError || modeHint(controls)));
-  setText('rebootHint', needsReboot ? '已写入 · 请重启' : '更改档位后需重启');
+  $('modeHint').classList.toggle('error', !phase && !dtboBusy && (Boolean(dtboReadError) || controls.mode === 'error'));
+  $('rebootHint').hidden = !needsReboot;
   $('modeRetry').hidden = !dtboReadError || dtboBusy;
   $('verifyBtn').disabled = actionBusy || dtboBusy || Boolean(pending);
   setText('verifyBtn', dtboBusy ? '校验中…' : '校验 DTBO');
@@ -162,12 +168,14 @@ async function refreshDevice() {
     if (data.system_firmware) $('systemFirmware').textContent = data.system_firmware;
     $('bridgeStatus').textContent = '正常';
   } catch (_) {
+    if ($('systemFirmware').textContent === '正在读取固件…') setText('systemFirmware', '系统固件不可读');
     $('bootState').textContent = '不可读';
     $('bridgeStatus').textContent = '读取失败';
   }
 }
 async function refreshAll() {
   if (refreshBusy) return;
+  $('bridgeNotice').hidden = typeof window.ksu?.exec === 'function';
   refreshBusy = true;
   renderRefresh();
   // Let the pressed/loading feedback paint before crossing the native bridge.
@@ -335,10 +343,16 @@ for (const [target, id] of [['stock','stockBtn'],['pps33','pps33Btn'],['pps55','
 $('patchModeBtn').addEventListener('click', () => ask({type: 'enable'}));
 $('fullModeBtn').addEventListener('click', () => ask({type: controls.canSelectStatic ? 'selectStatic' : 'promote'}));
 $('patchCheckBtn').addEventListener('click', () => ask({type: 'recheck'}));
+for (const button of document.querySelectorAll('.help-btn')) {
+  const help = $(button.getAttribute('aria-controls'));
+  button.addEventListener('click', () => help.showModal());
+  help.addEventListener('click', event => { if (event.target === help) help.close(); });
+}
 $('cancelBtn').addEventListener('click', closeDialog);
 $('confirmBtn').addEventListener('click', applyAction);
 $('confirmDialog').addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
 document.addEventListener('keydown', event => {
+  if (event.target.closest?.('.help-dialog')) return;
   if (event.key === 'Escape' && pending && pending.type !== 'profile') { event.preventDefault(); closeDialog(); }
 });
 $('confirmDialog').addEventListener('click', event => {

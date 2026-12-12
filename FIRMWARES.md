@@ -1,6 +1,6 @@
 # 内置全分区固件清单
 
-覆盖 20 个 PJX110 固件、60 个完整 DTBO 镜像。安装包以逐版本压缩集保存，刷模块时只解压当前完整 DTBO SHA256 匹配的原厂/33W/55W 三个镜像，约 72 MiB；安装完成后删除其余压缩集。原厂镜像直接从对应刷机包的 DTBO 分区提取；PPS 镜像保留该固件的 AVB footer 和原厂 VBMeta。
+覆盖 21 个 PJX110 固件、63 个完整 DTBO 镜像。安装包以逐版本压缩集保存，刷模块时只解压当前完整 DTBO SHA256 匹配的原厂/33W/55W 三个镜像，约 72 MiB；安装完成后删除其余压缩集。原厂镜像直接从对应刷机包的 DTBO 分区提取；PPS 镜像保留该固件的 AVB footer 和原厂 VBMeta。
 
 仅 `PJX110_16.0.2.400` 已实机验证；其余版本只完成提取哈希、结构、AVB/VBMeta 和输出校验，不能据此保证开机或 PPS 硬件兼容。
 
@@ -28,6 +28,7 @@
 | `PJX110_16.0.5.1001` | `1001` | 待验证 |
 | `PJX110_16.0.5.1301` | `1301` | 待验证 |
 | `PJX110_16.0.5.701` | `701` | 待验证 |
+| `PJX110_17.0.1.200` | `17_200` | 待验证 |
 
 ## 完整 SHA256
 
@@ -95,5 +96,16 @@
 | `PJX110_16.0.5.701` | `stock` | `e8dd37efa99c0f59dc839e8b4582db9d619b6624e99bbdb0aee3e3f4c1336918` |
 | `PJX110_16.0.5.701` | `pps33` | `ee3ef9ca6edb70438a7fa77e1592501f99a170b0befcc3f383bac8d2b9161f5f` |
 | `PJX110_16.0.5.701` | `pps55` | `e0185cf9ae023d9dfbe685d1f859ed07c6948f7ac16bdeaf15a5e74f6d1bc949` |
+| `PJX110_17.0.1.200` | `stock` | `91439dae4e9abb64553b6f2e696814988ca99888f0523fd21a29f0fa0e0b2399` |
+| `PJX110_17.0.1.200` | `pps33` | `a40282f0a9acbb94f15804399cf40e2856f463c64491843b649b51f54e57d759` |
+| `PJX110_17.0.1.200` | `pps55` | `96c75636c3c8ef4bdedfacf368752c9816aff8555a25e0dddb2d3bd41231bae4` |
 
 来源包、Android 构建标识及校验值见 `FIRMWARES.json`。提取器只读取并重建 DTBO，不提取或写入其他分区；未知分区哈希仍不属于全分区白名单。
+
+## 从单个全量包复核原厂 DTBO
+
+在仓库根目录执行以下命令，将示例路径替换为全量包的实际路径。`-rom-zip` 从 ZIP 内的 `version_name` 读取版本，核对 PJX110、CN01 和 Android 主版本，不依赖文件名。输出目录中的 `rom-dtbo.json` 记录了构建标识和校验结果。
+
+```powershell
+go -C tools/rom-dtbo-extractor run -buildvcs=false . -rom-zip 'D:\ROM\一加_Ace_3_Pro_17.0.1.200_全量包.zip' -out-dir ../../investigation/ota17
+```

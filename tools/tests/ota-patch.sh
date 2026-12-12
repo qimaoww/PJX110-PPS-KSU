@@ -100,6 +100,28 @@ run_full_tests() {
   run_script bin/toggle.sh pps55 && fail patch-owned-full-writer
   echo 'PASS dynamic Full requires exact stock before returning to Patch; registration does not write DTBO'
 }
+if [ "${1:-}" = --static-17-200 ]; then
+  printf 'family=17_200\nfirmware=PJX110_17.0.1.200\n' > "$MODDIR/installed_images.conf"
+  cp "$REPO/images/dtbo_17_200_"*.img "$MODDIR/images/" || fail static-fixture
+  cp "$MODDIR/images/dtbo_17_200_stock.img" "$BLOCK" || fail static-stock
+  DRIVER_OK=0  # Full mode does not depend on the patch-mode driver probe.
+  run_script bin/dtbo_state.sh || fail static-state
+  state_field dtbo_family PJX110_17.0.1.200; state_field management_mode stock_idle
+  state_field static_full_selectable 1
+  run_script bin/toggle.sh pps33 && fail implicit-mode
+  run_script bin/select_static_full.sh _a "$F400_STOCK_SHA" && fail different-firmware
+  run_script bin/select_static_full.sh _a "$F17_200_STOCK_SHA" || fail full-selection
+  [ "$(count)" = 0 ] || fail selection-wrote-dtbo
+  for target in pps33 pps55 stock; do
+    run_script bin/toggle.sh "$target" || fail "full-$target"
+    [ "$(hash_file "$BLOCK")" = "$(profile_sha_for_family 17_200 "$target")" ] || fail "readback-$target"
+    run_script bin/dtbo_state.sh || fail "state-$target"
+    state_field state "$target"; state_field management_mode full_static
+  done
+  [ "$(count)" = 3 ] && rescue_bundle_valid _a "$F17_200_STOCK_SHA" || fail full-rescue
+  echo 'PASS 17.0.1.200: explicit Full selection, 33W, 55W, stock and rescue verified'
+  exit 0
+fi
 if [ "${1:-}" = --static-400 ]; then
   printf 'family=400\nfirmware=PJX110_16.0.2.400\n' > "$MODDIR/installed_images.conf"
   for profile in pps33 pps55; do

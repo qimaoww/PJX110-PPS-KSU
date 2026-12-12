@@ -198,5 +198,15 @@
     "pps33_sha": "ee3ef9ca6edb70438a7fa77e1592501f99a170b0befcc3f383bac8d2b9161f5f",
     "pps55_sha": "e0185cf9ae023d9dfbe685d1f859ed07c6948f7ac16bdeaf15a5e74f6d1bc949",
     "hardware_tested": false
+  },
+  {
+    "family": "17_200",
+    "firmware": "PJX110_17.0.1.200",
+    "source_zip": "一加_Ace_3_Pro_17.0.1.200_全量包.zip",
+    "post_build": "OnePlus/PJX110/OP5D06L1:17/UKQ1.231108.001/U.f50204_17e818f_17e818d:user/release-keys",
+    "stock_sha": "91439dae4e9abb64553b6f2e696814988ca99888f0523fd21a29f0fa0e0b2399",
+    "pps33_sha": "a40282f0a9acbb94f15804399cf40e2856f463c64491843b649b51f54e57d759",
+    "pps55_sha": "96c75636c3c8ef4bdedfacf368752c9816aff8555a25e0dddb2d3bd41231bae4",
+    "hardware_tested": false
   }
 ]

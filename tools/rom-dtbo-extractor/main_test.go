@@ -53,3 +53,32 @@ func TestRefusesInvalidRomWithoutOutput(t *testing.T) {
 		t.Fatal("invalid ROM produced image")
 	}
 }
+
+func TestStandaloneOTAMetadata(t *testing.T) {
+	const header = "ota-type=AB\npost-build=OnePlus/PJX110/OP5D06L1:17/build\n"
+	const version = "version_name=PJX110_17.0.1.200(CN01)\n"
+	r := report{ZIP: "untrusted-name.zip"}
+	if err := r.readMetadata([]byte(header + version)); err != nil {
+		t.Fatal(err)
+	}
+	if r.Firmware != "PJX110_17.0.1.200" || r.PostBuild != "OnePlus/PJX110/OP5D06L1:17/build" {
+		t.Fatalf("unexpected metadata: %+v", r)
+	}
+	for _, raw := range []string{
+		header, header + version + version,
+		header + "version_name=PJX110_16.0.1.200(CN01)",
+		header + "version_name=PJX110_17.0.1.200(EU01)",
+		header + "version_name=../PJX110_17.0.1.200(CN01)",
+		"ota-type=AB\npost-build=OnePlus/OTHER/OP5D06L1:17/build\n" + version,
+	} {
+		var invalid report
+		if err := invalid.readMetadata([]byte(raw)); err == nil {
+			t.Fatalf("accepted invalid metadata: %q", raw)
+		}
+	}
+	// Older directory-based archives need not contain a version_name field.
+	legacy := report{Firmware: "PJX110_16.0.2.400"}
+	if err := legacy.readMetadata([]byte("ota-type=AB\npost-build=OnePlus/PJX110/OP5D06L1:16/build")); err != nil {
+		t.Fatal(err)
+	}
+}

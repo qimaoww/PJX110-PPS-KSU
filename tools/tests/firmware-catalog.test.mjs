@@ -7,11 +7,11 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const catalog=JSON.parse(fs.readFileSync(path.join(root,'FIRMWARES.json'),'utf8'));
-test('20 firmware triplets have unique hashes, intact AVB and correct file identities',()=>{
-  assert.equal(catalog.length,20);
+test('21 firmware triplets have unique hashes, intact AVB and correct file identities',()=>{
+  assert.equal(catalog.length,21);
   const hashes=new Set(),versions=new Set(),families=new Set();
   for(const rom of catalog){
-    assert.match(rom.family,/^\d+(?:_\d+)?$/);assert.match(rom.firmware,/^PJX110_(15|16)\.\d+\.\d+\.\d+$/);
+    assert.match(rom.family,/^\d+(?:_\d+)?$/);assert.match(rom.firmware,/^PJX110_(15|16|17)\.\d+\.\d+\.\d+$/);
     assert.equal(versions.has(rom.firmware),false);versions.add(rom.firmware);
     assert.equal(families.has(rom.family),false);families.add(rom.family);
     assert.equal(path.isAbsolute(rom.source_zip),false);assert.equal(rom.source_zip.includes('..'),false);
@@ -24,7 +24,8 @@ test('20 firmware triplets have unique hashes, intact AVB and correct file ident
     }
     assert.equal(rom.hardware_tested,rom.family==='400');
   }
-  assert.equal(hashes.size,60);
+  assert.equal(hashes.size,catalog.length * 3);
+  assert.equal(catalog.find(r=>r.family==='17_200').firmware,'PJX110_17.0.1.200');
   assert.equal(catalog.find(r=>r.family==='1301').firmware,'PJX110_16.0.5.1301');
   assert.equal(catalog.find(r=>r.family==='15_500').firmware,'PJX110_15.0.0.500');
   assert.equal(catalog.find(r=>r.family==='16_500').firmware,'PJX110_16.0.3.500');

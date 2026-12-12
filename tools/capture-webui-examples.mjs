@@ -39,6 +39,11 @@ const telemetry = {schema:'2',state:'ok',timestamp:'模拟读数',status:'Chargi
   charge_full_design_raw:'6100000',charge_full_design_raw_unit:'uAh',mmi_charging_enable:'1',cool_down:'0'};
 const patchPPS = {...patchState,state:'pps33',sha256:p33,patch_can_recheck:'0',rescue_last_written_slot:'B'};
 const patchRepair = {...patchState,dynamic_assets_complete:'0',patch_can_promote:'0'};
+const rom17 = firmware('17_200');
+const static17 = {...state,state:'pps33',management_mode:'full_static',sha256:rom17.pps33_sha,
+  system_firmware:rom17.firmware,dtbo_family:rom17.firmware,stock_sha:rom17.stock_sha,pps33_sha:rom17.pps33_sha,
+  pps55_sha:rom17.pps55_sha,static_assets_complete:'1',static_stock_available:'1',ota_patch_available:'0',
+  patch_can_enable:'0',patch_driver_compatible:'0',rescue_ready:'1',rescue_last_written_slot:'B'};
 const examples = [
   {id:'01-ota-patch-offer',title:'OTA 缺少新镜像集',caption:'33W / 55W 禁用；可重装模块，或手动检测后使用补丁。',data:state},
   {id:'02-reinstall-only',title:'不符合补丁条件',caption:'同版本缺失镜像或不具备 OTA 资格时，只提示重装，不开放补丁。',data:{...state,ota_patch_available:'0',patch_can_enable:'0'}},
@@ -62,9 +67,10 @@ const examples = [
   {id:'18-stock-restore-confirm',title:'恢复原厂也要确认',caption:'仅恢复当前 B 槽的精确原厂 DTBO，保留 AVB 并验证完整回读。',data:patchPPS,action:'stockBtn',focus:'#confirmDialog'},
   {id:'19-disconnected',title:'拔线后不显示残留 PPS / USB 功率',caption:'充电信息是模拟读数；未连接时 USB 输入被清空，协议显示未连接。',data:patchPPS,
     measurements:{...telemetry,status:'Discharging',usb_online:'0',ac_online:'0',ibat_raw:'-900'},focus:'.card[aria-label="实时充电信息"]'},
-  {id:'20-desktop',title:'桌面版的 OTA 提示',caption:'同一页面在宽屏上的实际布局；入口、提示和禁用规则与手机一致。',data:state,width:1280,focus:'main'}
+  {id:'20-desktop',title:'桌面版的 OTA 提示',caption:'同一页面在宽屏上的实际布局；入口、提示和禁用规则与手机一致。',data:state,width:1280,focus:'main'},
+  {id:'21-static-17',title:'17.0.1.200 · 内置全分区',caption:'33W 为模拟的当前档位，不是实时功率。该固件尚未实机验证。',data:static17,focus:'main'}
 ];
-const mime = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.json':'application/json'};
+const mime = {'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json'};
 const server = createServer(async (req,res) => {
   const path = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
   const gallery = path.startsWith('/examples/');
@@ -123,7 +129,7 @@ try {
     }
     if(example.id==='16-system-dtbo-version') focus='#diagnostics';
     if(example.id==='16-system-dtbo-version') {
-      await page.locator('section[aria-label="实时充电"] .row').first().screenshot({path:join(output,'focus',example.id+'-system.png'),animations:'disabled'});
+      await page.locator('header .brand').first().screenshot({path:join(output,'focus',example.id+'-system.png'),animations:'disabled'});
       example.extraImage='focus/'+example.id+'-system.png';
       example.extraCaption='系统固件版本：从 Android 属性读取';
       example.extraBefore=true;
@@ -168,12 +174,12 @@ try {
   const reportPage=await browser.newPage({viewport:{width:980,height:1120},deviceScaleFactor:1});
   await reportPage.goto(origin+'/examples/installation-report.html');
   await reportPage.evaluate(()=>document.fonts.ready);
-  await reportPage.screenshot({path:join(output,'raw','21-installation-report.png'),fullPage:true});
-  await reportPage.locator('main').screenshot({path:join(output,'focus','21-installation-report.png')});
+  await reportPage.screenshot({path:join(output,'raw','22-installation-report.png'),fullPage:true});
+  await reportPage.locator('main').screenshot({path:join(output,'focus','22-installation-report.png')});
   await reportPage.close();
-  examples.push({id:'21-installation-report',title:'安装时解压镜像集与空间占用',caption:'真实 ZIP 的本地文件检查图；不是手机安装画面，不是伪造的安装日志。',
-    raw:'raw/21-installation-report.png',focusImage:'focus/21-installation-report.png',width:980,report:true});
-  console.log('CAPTURED 21-installation-report · verified archive inventory');
+  examples.push({id:'22-installation-report',title:'安装时解压镜像集与空间占用',caption:'真实 ZIP 的本地文件检查图；不是手机安装画面，不是伪造的安装日志。',
+    raw:'raw/22-installation-report.png',focusImage:'focus/22-installation-report.png',width:980,report:true});
+  console.log('CAPTURED 22-installation-report · verified archive inventory');
   const galleryStyle=`*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#edf1eb;color:#17221e;font-family:"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:1120px;margin:auto;padding:38px 24px}.eyebrow{font-size:12px;letter-spacing:1px;color:#147454;font-weight:700}h1{font-size:30px;margin:14px 0}.notice{background:#182c23;border-radius:18px;color:#dcebdc;line-height:1.9;padding:18px 22px;font-size:14px}.toplinks{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.toplinks a{font-size:13px;color:#147454;background:white;padding:10px 14px;border:1px solid #dae4d9;border-radius:12px;text-decoration:none}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin:26px 0}.example{background:white;border:1px solid #dbe4d8;border-radius:22px;overflow:hidden;align-self:start}.cap{padding:20px 22px 15px}.num{color:#147454;font-size:12px;font-weight:700}.cap h2{font-size:18px;margin:8px 0 9px}.cap p{font-size:12px;line-height:1.8;color:#63796a;margin:0}.label{font-size:11px;background:#eef6e9;color:#426243;border-radius:99px;display:inline-block;padding:5px 9px;margin-top:12px}.image{display:block;background:#f1f3ee}.image img{display:block;width:100%;height:auto}.image.thumb img{max-height:1220px;object-fit:cover;object-position:top}.extra{padding:10px 22px 16px;background:#f1f3ee;font-size:11px;color:#526759}.extra img{display:block;width:100%;margin-top:8px}.more{display:block;padding:12px 22px;color:#147454;font-size:12px;text-decoration:none;background:#f8faf5}.wide{grid-column:1/-1}footer{font-size:12px;line-height:1.8;color:#63796a}@media(max-width:720px){.grid{grid-template-columns:1fr}main{padding:24px 14px}h1{font-size:24px}}`;
   const extraImage=(example,compact)=>compact&&example.extraImage?`<div class="extra">${escape(example.extraCaption||'状态详情底部的工具按钮')}<img src="${example.extraImage}" alt="${escape(example.extraCaption||'重检补丁工具按钮')}"></div>`:'';
   const card=(example,compact=false)=>`<article class="example ${!compact&&example.width?'wide':''}" id="${example.id}"><div class="cap"><span class="num">${example.id.slice(0,2)}</span><h2>${escape(example.title)}</h2><p>${escape(example.caption)}</p><span class="label">${example.report?'本地文件检查 · 非手机截图':'WebUI 实际渲染 · 模拟 KSU 数据'}</span></div>${example.extraBefore?extraImage(example,compact):''}<a class="image ${compact?'':'thumb'}" href="${example.raw}"><img src="${compact?example.focusImage:example.raw}" alt="${escape(example.title)}"></a>${!example.extraBefore?extraImage(example,compact):''}<a class="more" href="${example.raw}">打开完整原图 ↗</a></article>`;
@@ -190,14 +196,14 @@ try {
     await sheetPage.screenshot({path:join(output,group.name+'.png'),fullPage:true});
     await sheetPage.close();
   }
-  const gallery=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ace3Pro PPS · 新修改截图实例</title><style>${galleryStyle}</style><main><div class="eyebrow">ACE3PRO PPS · WEBUI EXAMPLES</div><h1>新修改截图实例</h1><div class="notice">${examples.length} 张完整截图：20 个 WebUI 状态 + 1 张本地安装包检查图。WebUI 使用模拟 KSU 数据，布局与文案来自当前项目原文件；没有连接或刷写手机，不构成开机、充电功率或固件兼容性的实机证明。点击图片可打开原图。</div><nav class="toplinks">${groups.map(group=>`<a href="${group.name}.png">${group.title} · 拼图</a>`).join('')}<a href="installation-report.html">安装包检查详情</a></nav><section class="grid">${examples.map(example=>card(example)).join('')}</section><footer>本次仅生成截图、相册和本地检查报告；未修改模块功能代码，未提交或推送。<br>底层分区写入仍只允许可信槽位对应的 dtbo_a / dtbo_b，保留完整 AVB，并校验镜像 SHA256 与回读。</footer></main></html>`;
+  const gallery=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ace3Pro PPS · 新修改截图实例</title><style>${galleryStyle}</style><main><div class="eyebrow">ACE3PRO PPS · WEBUI EXAMPLES</div><h1>新修改截图实例</h1><div class="notice">${examples.length} 张完整截图：${examples.length-1} 个 WebUI 状态 + 1 张本地安装包检查图。WebUI 使用模拟 KSU 数据，布局与文案来自当前项目原文件；没有连接或刷写手机，不构成开机、充电功率或固件兼容性的实机证明。点击图片可打开原图。</div><nav class="toplinks">${groups.map(group=>`<a href="${group.name}.png">${group.title} · 拼图</a>`).join('')}<a href="installation-report.html">安装包检查详情</a></nav><section class="grid">${examples.map(example=>card(example)).join('')}</section><footer>以上读数均为模拟数据，固件的实机验证情况请以固件清单为准。<br>底层分区写入仍只允许可信槽位对应的 dtbo_a / dtbo_b，保留完整 AVB，并校验镜像 SHA256 与回读。</footer></main></html>`;
   await writeFile(join(output,'index.html'),gallery);
   await writeFile(join(output,'manifest.json'),JSON.stringify({note:'Mock KSU WebUI screenshots; no phone or partition writes',package:packageReport,
     examples:examples.map(example=>({id:example.id,title:example.title,caption:example.caption,raw:example.raw,focus:example.focusImage,mode:example.data?.management_mode,profile:example.data?.state}))},null,2));
   const galleryPage=await browser.newPage({viewport:{width:1280,height:900}});
   await galleryPage.goto(origin+'/examples/index.html');
   await galleryPage.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(img=>img.decode()));});
-  assert.equal(await galleryPage.locator('.example').count(),21);
+  assert.equal(await galleryPage.locator('.example').count(),examples.length);
   assert.equal(await galleryPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await galleryPage.screenshot({path:join(output,'gallery-top.png')});
   await galleryPage.close();
