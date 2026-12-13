@@ -1,6 +1,6 @@
 #!/system/bin/sh
 ui_print "----------------------------------------"
-ui_print " Ace 3 Pro PPS v1.2.3"
+ui_print " Ace 3 Pro PPS v1.3.0"
 ui_print "----------------------------------------"
 
 MODDIR="$MODPATH"
@@ -16,6 +16,7 @@ set_perm "$MODPATH/uninstall.sh" 0 0 0755
 set_perm "$MODPATH/common.sh" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
 set_perm_recursive "$MODPATH/bin" 0 0 0755 0755
+set_perm_recursive "$MODPATH/ko" 0 0 0755 0644
 set_perm_recursive "$MODPATH/templates" 0 0 0755 0644
 set_perm_recursive "$MODPATH/rescue" 0 0 0755 0755
 
@@ -46,7 +47,7 @@ else
 fi
 
 ui_print ""
-ui_print "[+] 安装完成。重启后打开 WebUI，先选模式，再选档位。"
-ui_print "[+] 档位操作仅写当前槽 DTBO，保留完整 AVB。"
+ui_print "[+] 安装完成。打开 WebUI 可选择动态模式（免重启热切 + 充电加速）或 DTBO 模式。"
+ui_print "[+] 动态模式不写分区；DTBO 模式仅写当前槽 DTBO，保留完整 AVB。"
 ui_print "[!] 保持 Bootloader 解锁；仅 400 固件已实测。"
 ui_print "[!] 55W 需要支持 5A PPS 的充电器与线材。"

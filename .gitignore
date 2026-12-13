@@ -3,6 +3,8 @@
 /investigation/
 /dist/
 /patch-mode/
+/src/zeroflash/build/
+/src/zeroflash/*.ko
 
 # Local development caches and host-only binaries.
 node_modules/

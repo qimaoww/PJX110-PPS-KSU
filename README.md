@@ -1,14 +1,55 @@
 # 一加 Ace 3 Pro PPS
 
-适用于 **PJX110 / corvette** 的 KernelSU 模块。在 WebUI 查看充电信息，切换原厂、33W PPS（11V / 3A）或 55W PPS（11V / 5A）。
+适用于 **PJX110 / corvette** 的 KernelSU 模块。在 WebUI 查看实时充电信息，支持**动态模式（不写分区、免重启热切 0 / 33W / 55W + 充电加速）**与 **DTBO 配置**。
 
-> **仅 `PJX110_16.0.2.400` 已实机验证。其他固件为实验性支持，结构校验通过不保证能开机或正常充电。**
+> **动态模式与充电加速已全面适配一加 Ace 3 Pro 全部 21 个 ColorOS 15 / 16 / 17 固件版本（`15.0.0.401`–`15.0.0.861`、`16.0.1.301`–`16.0.5.1301`、`17.0.1.200`）。其中 `PJX110_16.0.2.400` 已实机验证，其余 20 个版本已逐一提取并静态校验驱动偏移与 GKI ABI；未知驱动版本自动 fail-closed 拒绝加载。**
+
+## 动态模式与充电加速（推荐）
+
+- **不写分区、免重启热切：** 在内存中按需加载内核模块，完全不刷写 `dtbo` 或任何分区。拔掉充电线后即可免重启在 **原厂 / 33W / 55W** 之间即时切换；重启即 100% 还原原厂状态。
+- **充电加速：** 开启后在亮屏使用 App 时解除 ColorOS `COOL_DOWN` 降流，并启用平滑 8 阶 CC-CV 高功率 PPS 曲线（保持 4.53V/4.54V 原厂安全电压上限不变，按 `5A → 4.5A → 4A → 3.5A → 3A → 2.5A → 2.2A → 1.9A` 每阶 500 mA 平滑递减，彻底消除原厂 `5A → 2.5A` 断崖跌落）；41°C+ 电池高温降流（`BATT_TEMP_VOTER`）、接口过温（`BTB_TEMP_OVER_VOTER`）、过流（`IBAT_OVER_VOTER`）与析锂保护（`LIMIT_FCL_VOTER`）均完整保留。
+- **开机自动应用与熔断保护：** 开启后在系统开机完成后自动应用所选档位与加速设置。加载前写入保护标记并在成功后清除；若某次加载未正常完成，下次开机自动熔断并关闭开机自启，防止循环重启。
+- **全版本动态适配：** 单一通用内核模块配合 21 版本驱动校验表（`ko/zeroflash_profiles.tsv`），启动前严格核对 `/vendor_dlkm/lib/modules/oplus_chg_v2.ko` SHA256 与 Android 14 GKI 6.1 ABI，不匹配时拒绝写入任何内存。
+- **与 DTBO 配置互斥：** 若当前已刷入 DTBO 模式的 33W/55W 镜像，请先恢复原厂 DTBO 并重启后再使用动态模式。
+
+## 动态模式实现原理
+
+一加 Ace 3 Pro 出厂的充电驱动 `oplus_chg_v2.ko` 本身完整保留了 `oplus_chg_adsp_pps`、`oplus_virtual_pps` 和 `oplus_pps` 三层 PPS 协议栈代码，只是原厂 DTBO 中没有声明对应的三个设备树节点，且协议仲裁器（`oplus_cpa`）与虚拟电荷泵（`oplus_virtual_cp`）默认未放行 PPS。动态模式通过一个轻量级内核模块 `ko/pjx110_pps_runtime.ko` 在运行时把原厂驱动里现成的 PPS 能力安全接通，整个过程不触碰任何块设备：
+
+1. **单一通用 GKI 6.1 内核模块（跨 ColorOS 15 / 16 / 17 免重编）**
+   - 一加 Ace 3 Pro 全部 21 个版本（`6.1.75` / `6.1.118` / `6.1.141` / `6.1.157`）共享冻结的 Android 14 GKI 6.1 核心导出表（17 个核心内核符号的 `__versions` CRC 全版本一致）。
+   - `pjx110_pps_runtime.ko` 不直接静态导入会随版本改变 CRC 的 `oplus_chg_v2` 符号，而是通过 `kprobe` 取得 `kallsyms_lookup_name`，运行时动态解析 `devm_oplus_chg_ic_register`、`oplus_chg_adsp_pps_get_func`、`oplus_chg_adsp_pps_init`、`oplus_mms_get_by_name`、`find_votable`、`vote` 等符号，并在调用前逐一核对 **ARM64 kCFI 函数签名哈希**（全部 21 版本一致），任一不符立即中止。
+
+2. **内存中动态补丁 FDT 与设备树挂载**
+   - 全部 21 个固件的 55W PPS 节点属性完全一致，差异仅在于引用的 `phandle`。
+   - 加载时，模块读取当前实时设备树中 `/soc/oplus,ufcs_virtual_cp` 与 `/soc/oplus,virtual_dpdm_switch` 的真实 `phandle`，并在 `devtree_lock` 保护下遍历实时设备树求出当前最大 `phandle`，自动分配 `max + 1`、`max + 2` 作为无冲突的新 `phandle`。
+   - 将内嵌的 55W FDT 载荷拷贝至模块常驻内存，修补上述 4 处 `phandle` 引用后调用 `of_fdt_unflatten_tree()` 在内存中展开节点，逐项回读验证无误后，挂载到 `/soc/qcom,pmic_glink/qcom,battery_charger/oplus,adsp_pps`、`/soc/oplus,virtual_pps` 与 `/soc/oplus,pps_charge`。
+
+3. **按序拉起原厂 PPS 驱动链**
+   - 先交叉校验 `qcom,battery_charger` 设备私有数据与驱动全局指针 `g_bcdev` 一致，再调用原厂 `devm_oplus_chg_ic_register` 与 `oplus_chg_adsp_pps_init` 注册 ADSP PPS IC。
+   - 随后通过 `of_platform_device_create` 依次创建 `oplus,virtual_pps` 与 `oplus,pps_charge` 平台设备，由原厂 `oplus_chg_v2.ko` 自动完成 probe 与 votable 初始化。
+
+4. **多版本偏移表校验与免重启热切换（0 / 33W / 55W）**
+   - 控制器脚本 `bin/zeroflash_control.sh` 在加载前校验 `.ko` 与 `ko/zeroflash_profiles.tsv` 自身 SHA256，再计算设备 `/vendor_dlkm/lib/modules/oplus_chg_v2.ko` 的 SHA256，匹配对应固件的 12 项结构体偏移（自动兼容 ColorOS 15 的 12 字节 CPA 槽位 / 无锁 Virtual CP / `15.0.0.600` 镜像位，以及 ColorOS 16/17 的 16 字节 CPA 槽位 / `0xc0` 互斥锁）。
+   - 模块在写入任何结构体前先执行多点内存指纹检查（如原厂 `default=0x1b`、`supported=0x3b`、5 协议槽位完整且槽位 5 为空、Virtual CP 初始上限为 `3000 mA`），并确认当前未处于快充状态（否则返回 `-EBUSY` 拒绝切换）。
+   - 激活后通过 `/sys/module/pjx110_pps_runtime/parameters/{profile,pps_first,boost}` 实现免重启热切：
+     - **33W / 55W**：按所选档位更新 CPA 优先级表（`33000 mW` 或 `55000 mW`）、Virtual CP 输入电流上限（`3000 mA` 或 `5000 mA`），并通过原生 `PPS_CURR`（`MAX_VOTER`）与 `PPS_DISABLE`（`USER_VOTER`）生效。
+     - **原厂 (`0`)**：将 CPA 表与掩码按加载前快照逐字还原、Virtual CP 恢复 `3000 mA`，并投 `PPS_DISABLE=1` 热停用 PPS。
+
+5. **充电加速原理与安全边界**
+   - **亮屏不降流**：向原厂 `COOL_DOWN`（Min votable）投 `PPS_BOOST_VOTER = 0`（对应 `15000 mA` 不限流档），解除亮屏使用应用时 Horae 施加的保守限流；关闭加速或切回原厂时撤销该投票。
+   - **平滑 8 阶 CC-CV 高功率曲线**：在验证 `struct oplus_pps` 原厂截止电压指纹（`4540/4540/4550 mV` 与 `4470/4470/4480 mV`）后，将第三方策略指针 `third_strategy` 切换至内嵌调优后的 `oplus_strategy`（常温/偏温段在严格遵守 4.53V/4.54V 原厂安全电压上限前提下，以 `5000 → 4500 → 4000 → 3500 → 3000 → 2500 → 2200 → 1900 mA` 平滑阶梯降流，消除原厂 5A→2.5A 断崖掉电；低温冷充与 44°C+ 高温曲线保持 100% 原厂），并将第三方满充截止电压对齐至 `4540/4540/4550 mV`；关闭加速或切回原厂时完整还原原指针与原电压。
+   - **硬件保护 100% 原厂保留**：`BATT_TEMP_VOTER`（41/42/43/44/51°C 温控降流）、`BTB_TEMP_OVER_VOTER`（接口过温）、`IBAT_OVER_VOTER`（过流保护）、`LIMIT_FCL_VOTER`（析锂保护）和 `STEP_VOTER` 均不作任何修改。
+
+6. **钉驻内存与开机熔断**
+   - 由于内核 `CONFIG_OF_DYNAMIC=n` 且原厂 `oplus_pps_remove` 存在卸载风险，激活成功后模块通过 `__module_get` 自钉在内存中直到关机重启，不执行危险的运行期 `rmmod` 拆卸；因为从未改动任何分区，重启即干净回到原厂。
+   - 启用「开机自动应用」时，每次 `insmod` 前先持久化写入 `zeroflash.pending`，待模块完成自检并确认 `status=2` 后再删除；若某次加载中途异常中断，下次开机 `service.sh` 检测到残留标记即自动写入 `zeroflash.fuse` 并关闭自启，避免无限重启。
 
 ## 使用
 
 1. Bootloader 必须保持真实解锁，先准备当前固件原厂 DTBO 的电脑副本。
 2. 在 KernelSU 安装模块 ZIP 并重启，打开模块 WebUI。不要刷入 GitHub 的源码 ZIP。
-3. 在 DTBO 卡片先选管理模式并确认；校验通过后才能选 33W 或 55W。选模式不写分区，更改档位才需要重启。
+3. 原厂 DTBO（已适配的全部 21 个 ColorOS 15/16/17 版本）可直接在「动态模式」卡片免重启切换 33W/55W 及「充电加速」；如需持久化分区方式或遇到未收录驱动版本，可在下方「DTBO 配置」卡片先选管理模式并确认，校验通过后选 33W 或 55W 并重启。
 
 55W 需要支持对应 5A PPS 档位的充电器与线材。档位不是实时功率，实际充电受电量、温度及充电设备限制。
 
@@ -18,7 +59,7 @@
 
 UFCS 关闭已在 400 设备上确认生效；其他固件和重启自动应用待验证。关闭后不保证使用 PPS，可能降低充电速度。**补丁模式仍未实机验证。**
 
-## 两种模式
+## DTBO 配置的两种模式
 
 - **全分区：** 使用完整镜像集。内置 ColorOS 15/16/17 共 21 个固件（含 `PJX110_17.0.1.200`），安装时按 DTBO SHA256 只解压匹配版本的原厂 / 33W / 55W 三张镜像（约 72 MiB），随后删除压缩集。未知 DTBO 不安装内置镜像。
 - **补丁：** 先检测原厂 DTBO、驱动与 AVB，验证备份及救援快照后启用；切换档位时按需生成镜像。检测不通过则禁止启用。

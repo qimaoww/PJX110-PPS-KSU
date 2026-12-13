@@ -6,7 +6,15 @@ while [ "$count" -lt 90 ]; do
   [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
   if [ "$(getprop sys.boot_completed)" = 1 ] && [ -r /proc/oplus-votable/UFCS_DISABLE/status ]; then
     sh "$MODDIR/bin/ufcs_control.sh" boot
-    exit $?
+    ufcs_rc=$?
+    if [ -f "$MODDIR/bin/zeroflash_control.sh" ]; then
+      sh "$MODDIR/bin/zeroflash_control.sh" boot
+      zf_rc=$?
+    else
+      zf_rc=0
+    fi
+    [ "$ufcs_rc" -eq 0 ] && exit "$zf_rc"
+    exit "$ufcs_rc"
   fi
   count=$((count + 1))
   sleep 2

@@ -1,6 +1,6 @@
 id=PJX110_PPS_KSU
 name=PJX110-PPS-KSU
-version=v1.2.3
-versionCode=12003
+version=v1.3.0
+versionCode=13000
 author=qimaoaa
-description=一加 Ace 3 Pro：PPS 切换、充电信息、UFCS 开关。仅刷 DTBO，保留 AVB；补丁模式未实测。
+description=一加 Ace 3 Pro：动态模式（免重启热切 0/33W/55W + 充电加速 + 开机熔断保护）、DTBO 配置（全分区/补丁）、实时充电与 UFCS 控制。

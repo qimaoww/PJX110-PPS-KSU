@@ -1,0 +1,2770 @@
+{
+  "version": "0.9.3",
+  "children": [
+    {
+      "type": "frame",
+      "id": "n1",
+      "name": "Ace 3 Pro PPS · 动态模式（浅色）",
+      "x": 0.0,
+      "y": 0.0,
+      "width": 390.0,
+      "height": 920.0,
+      "layout": "vertical",
+      "gap": 14.0,
+      "padding": [
+        16.0,
+        16.0,
+        24.0,
+        16.0
+      ],
+      "fill": [
+        {
+          "type": "solid",
+          "color": "#F2F4F8"
+        }
+      ],
+      "children": [
+        {
+          "type": "frame",
+          "id": "n1-status-bar",
+          "name": "Status Bar",
+          "role": "status-bar",
+          "width": "fill_container",
+          "height": 62.0,
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "n1-status-bar-time",
+              "name": "Time",
+              "x": 34.0,
+              "y": 21.0,
+              "width": 54.0,
+              "height": 22.0,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "n1-status-bar-time-label",
+                  "name": "Time",
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 54.0,
+                  "height": "fit_content",
+                  "content": "9:41",
+                  "fontFamily": "Inter",
+                  "fontSize": 17.0,
+                  "fontWeight": 600,
+                  "lineHeight": 1.2941176470588236,
+                  "textAlign": "center",
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#000000ff"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n1-status-bar-levels",
+              "name": "Levels",
+              "x": 286.0,
+              "y": 24.0,
+              "width": 78.0,
+              "height": 14.0,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "path",
+                  "id": "n1-status-bar-cellular",
+                  "name": "Cellular Connection",
+                  "x": 0.0,
+                  "y": 0.85,
+                  "d": "M19.2 1.14623c0-0.63304-0.47756-1.14623-1.06667-1.14623l-1.06666 0c-0.5891 0-1.06667 0.51318-1.06667 1.14623l0 9.93396c0 0.63304 0.47756 1.14623 1.06667 1.14622l1.06666 0c0.5891 0 1.06667-0.51318 1.06667-1.14622l0-9.93396z m-7.43411 1.29905l1.06666 0c0.5891 0 1.06667 0.5255 1.06667 1.17374l0 7.43366c0 0.64824-0.47756 1.17374-1.06667 1.17373l-1.06666 0c-0.5891 0-1.06667-0.5255-1.06667-1.17373l0-7.43366c0-0.64824 0.47756-1.17374 1.06667-1.17374z m-4.33178 2.64905l-1.06666 0c-0.5891 0-1.06667 0.53219-1.06667 1.18868l0 4.75472c0 0.65649 0.47756 1.18868 1.06667 1.18867l1.06666 0.00001c0.5891 0 1.06667-0.53219 1.06667-1.18868l0-4.75472c0-0.65649-0.47756-1.18868-1.06667-1.18868z m-5.30078 2.44529l-1.06666 0c-0.5891 0-1.06667 0.52459-1.06667 1.1717l0 2.3434c0 0.64711 0.47756 1.1717 1.06667 1.1717l1.06666 0c0.5891 0 1.06667-0.52459 1.06667-1.1717l0-2.3434c0-0.64711-0.47756-1.1717-1.06667-1.1717z",
+                  "width": 19.2,
+                  "height": 12.226,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#000000ff"
+                    }
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "n1-status-bar-wifi",
+                  "name": "Wifi",
+                  "x": 26.2,
+                  "y": 0.75,
+                  "d": "M8.5713 2.46628c2.48711 0.00011 4.87912 0.92219 6.68163 2.57567 0.13573 0.12765 0.35269 0.12604 0.48637-0.00361l1.29749-1.26347c0.06769-0.06576 0.10543-0.15484 0.10487-0.24752-0.00056-0.09268-0.03938-0.18133-0.10786-0.24631-4.73101-4.37472-12.19473-4.37472-16.92574 0-0.06853 0.06494-0.10742 0.15356-0.10805 0.24624-0.00063 0.09268 0.03704 0.18178 0.10468 0.24759l1.29786 1.26347c0.1336 0.12985 0.35072 0.13146 0.48638 0.00361 1.80274-1.65359 4.19502-2.57567 6.68237-2.57567z m-0.00335 4.22028c1.35732-0.00008 2.6662 0.51165 3.67232 1.43578 0.13608 0.13116 0.35045 0.12831 0.4831-0.00641l1.28728-1.3193c0.06779-0.0692 0.1054-0.16308 0.10443-0.26063-0.00098-0.09755-0.04047-0.19063-0.10963-0.25843-3.06383-2.89085-7.80857-2.89085-10.8724 0-0.06921 0.06779-0.10869 0.16092-0.1096 0.2585-0.00091 0.09758 0.03684 0.19145 0.10477 0.26056l1.28691 1.3193c0.13265 0.13472 0.34702 0.13756 0.4831 0.00641 1.00545-0.92352 2.3133-1.43521 3.66972-1.43578z m2.52442 2.79355c0.00193 0.10535-0.03514 0.20692-0.10244 0.28073l-2.17666 2.45472c-0.06381 0.07214-0.1508 0.11274-0.24157 0.11275-0.09077 0-0.17776-0.0406-0.24157-0.11275l-2.17703-2.45472c-0.06725-0.07386-0.10425-0.17546-0.10225-0.28082 0.00199-0.10535 0.0428-0.20511 0.11279-0.27573 1.3901-1.31389 3.42602-1.31389 4.81612 0 0.06994 0.07067 0.11068 0.17047 0.11261 0.27582z",
+                  "width": 17.142,
+                  "height": 12.328,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#000000ff"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n1-status-bar-battery",
+                  "name": "Battery",
+                  "x": 50.3,
+                  "y": 0.0,
+                  "width": 27.328,
+                  "height": 13.0,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "n1-status-bar-battery-border",
+                      "name": "Border",
+                      "x": 0.0,
+                      "y": 0.0,
+                      "opacity": 0.35,
+                      "width": 25.0,
+                      "height": 13.0,
+                      "cornerRadius": 4.3,
+                      "stroke": {
+                        "thickness": 1.0,
+                        "align": "inside",
+                        "fill": [
+                          {
+                            "type": "solid",
+                            "color": "#000000ff"
+                          }
+                        ]
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "path",
+                      "id": "n1-status-bar-battery-cap",
+                      "name": "Cap",
+                      "x": 26.0,
+                      "y": 4.5,
+                      "opacity": 0.4,
+                      "d": "M0 0l0 4c0.80473-0.33878 1.32804-1.12687 1.32804-2 0-0.87313-0.52331-1.66122-1.32804-2",
+                      "width": 1.328,
+                      "height": 4.075,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#000000ff"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "n1-status-bar-battery-capacity",
+                      "name": "Capacity",
+                      "x": 2.0,
+                      "y": 2.0,
+                      "width": 21.0,
+                      "height": 9.0,
+                      "cornerRadius": 2.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#000000ff"
+                        }
+                      ],
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n2",
+          "name": "设备与刷新",
+          "width": "fill_container",
+          "height": 48.0,
+          "layout": "horizontal",
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "n3",
+              "width": "fit_content",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "gap": 11.0,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n4",
+                  "width": 42.0,
+                  "height": 42.0,
+                  "layout": "horizontal",
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "cornerRadius": 14.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#245CF3"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "icon_font",
+                      "id": "n5",
+                      "iconFontName": "zap",
+                      "iconFontFamily": "lucide",
+                      "width": 22.0,
+                      "height": 22.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n6",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 2.0,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n7",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "Ace 3 Pro PPS",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 21.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#161E30"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n8",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "PJX110_16.0.2.400(CN01)",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#606D83"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n9",
+              "width": 44.0,
+              "height": 44.0,
+              "layout": "horizontal",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "cornerRadius": 22.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#FFFFFF"
+                }
+              ],
+              "children": [
+                {
+                  "type": "icon_font",
+                  "id": "n10",
+                  "iconFontName": "refresh-cw",
+                  "iconFontFamily": "lucide",
+                  "width": 19.0,
+                  "height": 19.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#161E30"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n11",
+          "name": "实时充电",
+          "width": "fill_container",
+          "height": "fit_content",
+          "layout": "vertical",
+          "gap": 14.0,
+          "padding": [
+            18.0,
+            20.0,
+            17.0,
+            20.0
+          ],
+          "cornerRadius": 24.0,
+          "fill": [
+            {
+              "type": "linear_gradient",
+              "angle": 62.0,
+              "stops": [
+                {
+                  "offset": 0.0,
+                  "color": "#102563"
+                },
+                {
+                  "offset": 0.58,
+                  "color": "#1A49D6"
+                },
+                {
+                  "offset": 1.0,
+                  "color": "#3987FF"
+                }
+              ]
+            }
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "n12",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n13",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "horizontal",
+                  "gap": 7.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "n14",
+                      "width": 8.0,
+                      "height": 8.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#A4FFDA"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n15",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "充电中  /  PD_PPS",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14.0,
+                      "fontWeight": 600,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "n16",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "content": "16:49:10",
+                  "fontFamily": "Inter",
+                  "fontSize": 12.0,
+                  "lineHeight": 1.5,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#DCEAFF"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n17",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n18",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 4.0,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n19",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "电池功率",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n20",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "layout": "horizontal",
+                      "gap": 6.0,
+                      "alignItems": "end",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "n21",
+                          "width": "fit_content",
+                          "height": "fit_content",
+                          "content": "42.8",
+                          "fontFamily": "Inter",
+                          "fontSize": 48.0,
+                          "fontWeight": 700,
+                          "lineHeight": 1.5,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#FFFFFF"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "n22",
+                          "width": "fit_content",
+                          "height": "fit_content",
+                          "content": "W",
+                          "fontFamily": "Inter",
+                          "fontSize": 20.0,
+                          "fontWeight": 600,
+                          "lineHeight": 1.5,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#DCEAFF"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n23",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "USB 输入 46.2 W",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n24",
+                  "width": 92.0,
+                  "height": 92.0,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n25",
+                      "x": 0.0,
+                      "y": 34.0,
+                      "width": 92.0,
+                      "height": "fit_content",
+                      "content": "68%",
+                      "fontFamily": "Inter",
+                      "fontSize": 22.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "textAlign": "center",
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "n26",
+                      "x": 0.0,
+                      "y": 0.0,
+                      "width": 92.0,
+                      "height": 92.0,
+                      "innerRadius": 0.82,
+                      "startAngle": -90.0,
+                      "sweepAngle": 245.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#A4FFDA"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "n27",
+                      "x": 0.0,
+                      "y": 0.0,
+                      "width": 92.0,
+                      "height": 92.0,
+                      "innerRadius": 0.82,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "rgba(255,255,255,0.27)"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n28",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "padding": [
+                13.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "stroke": {
+                "thickness": {
+                  "top": 1.0,
+                  "right": 0.0,
+                  "bottom": 0.0,
+                  "left": 0.0
+                },
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "rgba(255,255,255,0.22)"
+                  }
+                ]
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n29",
+                  "width": "fill_container",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n30",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "电池温度",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 11.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n31",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "37.4 °C",
+                      "fontFamily": "Inter",
+                      "fontSize": 17.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n32",
+                  "width": "fill_container",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n33",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "电池电压",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 11.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n34",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "8.76 V",
+                      "fontFamily": "Inter",
+                      "fontSize": 17.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n35",
+                  "width": "fill_container",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n36",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "电池电流",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 11.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n37",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "4.89 A",
+                      "fontFamily": "Inter",
+                      "fontSize": 17.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n38",
+          "name": "动态模式",
+          "width": "fill_container",
+          "height": "fit_content",
+          "layout": "vertical",
+          "gap": 14.0,
+          "padding": 18.0,
+          "cornerRadius": 22.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "n39",
+              "name": "标题",
+              "width": "fill_container",
+              "height": 26.0,
+              "layout": "horizontal",
+              "gap": 8.0,
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n40",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "horizontal",
+                  "gap": 8.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon_font",
+                      "id": "n41",
+                      "iconFontName": "sparkles",
+                      "iconFontFamily": "lucide",
+                      "width": 20.0,
+                      "height": 20.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#2054D7"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n42",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "动态模式",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 18.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#161E30"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n43",
+                      "width": 18.0,
+                      "height": 18.0,
+                      "layout": "horizontal",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "cornerRadius": 9.0,
+                      "stroke": {
+                        "thickness": 1.4,
+                        "fill": [
+                          {
+                            "type": "solid",
+                            "color": "#606D83"
+                          }
+                        ]
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "n44",
+                          "width": "fit_content",
+                          "height": "fit_content",
+                          "content": "?",
+                          "fontFamily": "Inter",
+                          "fontSize": 12.0,
+                          "fontWeight": 600,
+                          "lineHeight": 1.5,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#606D83"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "n45",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "content": "55W · 加速",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12.0,
+                  "fontWeight": 600,
+                  "lineHeight": 1.5,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#13744E"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n46",
+              "name": "档位",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "gap": 8.0,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n47",
+                  "name": "档位-原厂",
+                  "width": "fill_container",
+                  "height": 74.0,
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "cornerRadius": 15.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#F1F4F9"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n48",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "原厂",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 21.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#161E30"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n49",
+                  "name": "档位-33W",
+                  "width": "fill_container",
+                  "height": 74.0,
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "cornerRadius": 15.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#F1F4F9"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n50",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "33W",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 21.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#161E30"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n51",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "11 V / 3 A",
+                      "fontFamily": "Inter",
+                      "fontSize": 12.0,
+                      "fontWeight": 500,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#606D83"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n52",
+                  "name": "档位-55W",
+                  "width": "fill_container",
+                  "height": 74.0,
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "cornerRadius": 15.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#245CF3"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n53",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "55W",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 21.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n54",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "11 V / 5 A",
+                      "fontFamily": "Inter",
+                      "fontSize": 12.0,
+                      "fontWeight": 500,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#E6EDFF"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n55",
+              "name": "充电加速行",
+              "width": "fill_container",
+              "height": 48.0,
+              "layout": "horizontal",
+              "padding": [
+                0.0,
+                12.0
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "cornerRadius": 14.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#FFF8EB"
+                }
+              ],
+              "stroke": {
+                "thickness": 1.0,
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#F2CF8D"
+                  }
+                ]
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n56",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "horizontal",
+                  "gap": 8.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon_font",
+                      "id": "n57",
+                      "iconFontName": "flame",
+                      "iconFontFamily": "lucide",
+                      "width": 18.0,
+                      "height": 18.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#D9820B"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n58",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "充电加速",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14.0,
+                      "fontWeight": 600,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#7C4A03"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n59",
+                  "name": "充电加速开关",
+                  "width": 46.0,
+                  "height": 27.0,
+                  "layout": "horizontal",
+                  "padding": 3.0,
+                  "justifyContent": "end",
+                  "alignItems": "center",
+                  "cornerRadius": 14.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#D9820B"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "n60",
+                      "name": "充电加速开关-knob",
+                      "width": 21.0,
+                      "height": 21.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n61",
+              "name": "开关",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "vertical",
+              "gap": 2.0,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n62",
+                  "width": "fill_container",
+                  "height": 42.0,
+                  "layout": "horizontal",
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n63",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "开机自动应用",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#161E30"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n64",
+                      "name": "开机自启",
+                      "width": 46.0,
+                      "height": 27.0,
+                      "layout": "horizontal",
+                      "padding": 3.0,
+                      "justifyContent": "end",
+                      "alignItems": "center",
+                      "cornerRadius": 14.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#245CF3"
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "n65",
+                          "name": "开机自启-knob",
+                          "width": 21.0,
+                          "height": 21.0,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#FFFFFF"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n66",
+                  "width": "fill_container",
+                  "height": 42.0,
+                  "layout": "horizontal",
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n67",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "PPS 优先于 UFCS",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#161E30"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n68",
+                      "name": "协议优先",
+                      "width": 46.0,
+                      "height": 27.0,
+                      "layout": "horizontal",
+                      "padding": 3.0,
+                      "justifyContent": "start",
+                      "alignItems": "center",
+                      "cornerRadius": 14.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#BFC9DA"
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "n69",
+                          "name": "协议优先-knob",
+                          "width": 21.0,
+                          "height": 21.0,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#FFFFFF"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n70",
+          "name": "DTBO 配置",
+          "width": "fill_container",
+          "height": "fit_content",
+          "layout": "vertical",
+          "gap": 14.0,
+          "padding": 18.0,
+          "cornerRadius": 22.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "n71",
+              "width": "fill_container",
+              "height": 26.0,
+              "layout": "horizontal",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n72",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "horizontal",
+                  "gap": 8.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon_font",
+                      "id": "n73",
+                      "iconFontName": "sliders-horizontal",
+                      "iconFontFamily": "lucide",
+                      "width": 20.0,
+                      "height": 20.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#2054D7"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n74",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "DTBO 配置",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 18.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#161E30"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n75",
+                      "width": 18.0,
+                      "height": 18.0,
+                      "layout": "horizontal",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "cornerRadius": 9.0,
+                      "stroke": {
+                        "thickness": 1.4,
+                        "fill": [
+                          {
+                            "type": "solid",
+                            "color": "#606D83"
+                          }
+                        ]
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "n76",
+                          "width": "fit_content",
+                          "height": "fit_content",
+                          "content": "?",
+                          "fontFamily": "Inter",
+                          "fontSize": 12.0,
+                          "fontWeight": 600,
+                          "lineHeight": 1.5,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#606D83"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "n77",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "content": "原厂 DTBO · 槽位 A",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12.0,
+                  "lineHeight": 1.5,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#606D83"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "n78",
+      "name": "Ace 3 Pro PPS · 动态模式（深色）",
+      "x": 440.0,
+      "y": 0.0,
+      "width": 390.0,
+      "height": 920.0,
+      "layout": "vertical",
+      "gap": 14.0,
+      "padding": [
+        16.0,
+        16.0,
+        24.0,
+        16.0
+      ],
+      "fill": [
+        {
+          "type": "solid",
+          "color": "#0E121B"
+        }
+      ],
+      "children": [
+        {
+          "type": "frame",
+          "id": "n78-status-bar",
+          "name": "Status Bar",
+          "role": "status-bar",
+          "width": "fill_container",
+          "height": 62.0,
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "n78-status-bar-time",
+              "name": "Time",
+              "x": 34.0,
+              "y": 21.0,
+              "width": 54.0,
+              "height": 22.0,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "n78-status-bar-time-label",
+                  "name": "Time",
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 54.0,
+                  "height": "fit_content",
+                  "content": "9:41",
+                  "fontFamily": "Inter",
+                  "fontSize": 17.0,
+                  "fontWeight": 600,
+                  "lineHeight": 1.2941176470588236,
+                  "textAlign": "center",
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#ffffffff"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n78-status-bar-levels",
+              "name": "Levels",
+              "x": 286.0,
+              "y": 24.0,
+              "width": 78.0,
+              "height": 14.0,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "path",
+                  "id": "n78-status-bar-cellular",
+                  "name": "Cellular Connection",
+                  "x": 0.0,
+                  "y": 0.85,
+                  "d": "M19.2 1.14623c0-0.63304-0.47756-1.14623-1.06667-1.14623l-1.06666 0c-0.5891 0-1.06667 0.51318-1.06667 1.14623l0 9.93396c0 0.63304 0.47756 1.14623 1.06667 1.14622l1.06666 0c0.5891 0 1.06667-0.51318 1.06667-1.14622l0-9.93396z m-7.43411 1.29905l1.06666 0c0.5891 0 1.06667 0.5255 1.06667 1.17374l0 7.43366c0 0.64824-0.47756 1.17374-1.06667 1.17373l-1.06666 0c-0.5891 0-1.06667-0.5255-1.06667-1.17373l0-7.43366c0-0.64824 0.47756-1.17374 1.06667-1.17374z m-4.33178 2.64905l-1.06666 0c-0.5891 0-1.06667 0.53219-1.06667 1.18868l0 4.75472c0 0.65649 0.47756 1.18868 1.06667 1.18867l1.06666 0.00001c0.5891 0 1.06667-0.53219 1.06667-1.18868l0-4.75472c0-0.65649-0.47756-1.18868-1.06667-1.18868z m-5.30078 2.44529l-1.06666 0c-0.5891 0-1.06667 0.52459-1.06667 1.1717l0 2.3434c0 0.64711 0.47756 1.1717 1.06667 1.1717l1.06666 0c0.5891 0 1.06667-0.52459 1.06667-1.1717l0-2.3434c0-0.64711-0.47756-1.1717-1.06667-1.1717z",
+                  "width": 19.2,
+                  "height": 12.226,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#ffffffff"
+                    }
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "n78-status-bar-wifi",
+                  "name": "Wifi",
+                  "x": 26.2,
+                  "y": 0.75,
+                  "d": "M8.5713 2.46628c2.48711 0.00011 4.87912 0.92219 6.68163 2.57567 0.13573 0.12765 0.35269 0.12604 0.48637-0.00361l1.29749-1.26347c0.06769-0.06576 0.10543-0.15484 0.10487-0.24752-0.00056-0.09268-0.03938-0.18133-0.10786-0.24631-4.73101-4.37472-12.19473-4.37472-16.92574 0-0.06853 0.06494-0.10742 0.15356-0.10805 0.24624-0.00063 0.09268 0.03704 0.18178 0.10468 0.24759l1.29786 1.26347c0.1336 0.12985 0.35072 0.13146 0.48638 0.00361 1.80274-1.65359 4.19502-2.57567 6.68237-2.57567z m-0.00335 4.22028c1.35732-0.00008 2.6662 0.51165 3.67232 1.43578 0.13608 0.13116 0.35045 0.12831 0.4831-0.00641l1.28728-1.3193c0.06779-0.0692 0.1054-0.16308 0.10443-0.26063-0.00098-0.09755-0.04047-0.19063-0.10963-0.25843-3.06383-2.89085-7.80857-2.89085-10.8724 0-0.06921 0.06779-0.10869 0.16092-0.1096 0.2585-0.00091 0.09758 0.03684 0.19145 0.10477 0.26056l1.28691 1.3193c0.13265 0.13472 0.34702 0.13756 0.4831 0.00641 1.00545-0.92352 2.3133-1.43521 3.66972-1.43578z m2.52442 2.79355c0.00193 0.10535-0.03514 0.20692-0.10244 0.28073l-2.17666 2.45472c-0.06381 0.07214-0.1508 0.11274-0.24157 0.11275-0.09077 0-0.17776-0.0406-0.24157-0.11275l-2.17703-2.45472c-0.06725-0.07386-0.10425-0.17546-0.10225-0.28082 0.00199-0.10535 0.0428-0.20511 0.11279-0.27573 1.3901-1.31389 3.42602-1.31389 4.81612 0 0.06994 0.07067 0.11068 0.17047 0.11261 0.27582z",
+                  "width": 17.142,
+                  "height": 12.328,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#ffffffff"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n78-status-bar-battery",
+                  "name": "Battery",
+                  "x": 50.3,
+                  "y": 0.0,
+                  "width": 27.328,
+                  "height": 13.0,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "n78-status-bar-battery-border",
+                      "name": "Border",
+                      "x": 0.0,
+                      "y": 0.0,
+                      "opacity": 0.35,
+                      "width": 25.0,
+                      "height": 13.0,
+                      "cornerRadius": 4.3,
+                      "stroke": {
+                        "thickness": 1.0,
+                        "align": "inside",
+                        "fill": [
+                          {
+                            "type": "solid",
+                            "color": "#ffffffff"
+                          }
+                        ]
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "path",
+                      "id": "n78-status-bar-battery-cap",
+                      "name": "Cap",
+                      "x": 26.0,
+                      "y": 4.5,
+                      "opacity": 0.4,
+                      "d": "M0 0l0 4c0.80473-0.33878 1.32804-1.12687 1.32804-2 0-0.87313-0.52331-1.66122-1.32804-2",
+                      "width": 1.328,
+                      "height": 4.075,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#ffffffff"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "n78-status-bar-battery-capacity",
+                      "name": "Capacity",
+                      "x": 2.0,
+                      "y": 2.0,
+                      "width": 21.0,
+                      "height": 9.0,
+                      "cornerRadius": 2.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#ffffffff"
+                        }
+                      ],
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n79",
+          "name": "设备与刷新",
+          "width": "fill_container",
+          "height": 48.0,
+          "layout": "horizontal",
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "n80",
+              "width": "fit_content",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "gap": 11.0,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n81",
+                  "width": 42.0,
+                  "height": 42.0,
+                  "layout": "horizontal",
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "cornerRadius": 14.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#245CF3"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "icon_font",
+                      "id": "n82",
+                      "iconFontName": "zap",
+                      "iconFontFamily": "lucide",
+                      "width": 22.0,
+                      "height": 22.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n83",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 2.0,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n84",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "Ace 3 Pro PPS",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 21.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#F3F6FF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n85",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "PJX110_16.0.2.400(CN01)",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#AFBCD3"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n86",
+              "width": 44.0,
+              "height": 44.0,
+              "layout": "horizontal",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "cornerRadius": 22.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#191F2B"
+                }
+              ],
+              "children": [
+                {
+                  "type": "icon_font",
+                  "id": "n87",
+                  "iconFontName": "refresh-cw",
+                  "iconFontFamily": "lucide",
+                  "width": 19.0,
+                  "height": 19.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#F3F6FF"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n88",
+          "name": "实时充电",
+          "width": "fill_container",
+          "height": "fit_content",
+          "layout": "vertical",
+          "gap": 14.0,
+          "padding": [
+            18.0,
+            20.0,
+            17.0,
+            20.0
+          ],
+          "cornerRadius": 24.0,
+          "fill": [
+            {
+              "type": "linear_gradient",
+              "angle": 62.0,
+              "stops": [
+                {
+                  "offset": 0.0,
+                  "color": "#102563"
+                },
+                {
+                  "offset": 0.58,
+                  "color": "#1A49D6"
+                },
+                {
+                  "offset": 1.0,
+                  "color": "#3987FF"
+                }
+              ]
+            }
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "n89",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n90",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "horizontal",
+                  "gap": 7.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "n91",
+                      "width": 8.0,
+                      "height": 8.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#D5E0FF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n92",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "未充电  /  —",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14.0,
+                      "fontWeight": 600,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "n93",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "content": "16:49:10",
+                  "fontFamily": "Inter",
+                  "fontSize": 12.0,
+                  "lineHeight": 1.5,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#DCEAFF"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n94",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n95",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 4.0,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n96",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "电池功率",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n97",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "layout": "horizontal",
+                      "gap": 6.0,
+                      "alignItems": "end",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "n98",
+                          "width": "fit_content",
+                          "height": "fit_content",
+                          "content": "0.00",
+                          "fontFamily": "Inter",
+                          "fontSize": 48.0,
+                          "fontWeight": 700,
+                          "lineHeight": 1.5,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#FFFFFF"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "n99",
+                          "width": "fit_content",
+                          "height": "fit_content",
+                          "content": "W",
+                          "fontFamily": "Inter",
+                          "fontSize": 20.0,
+                          "fontWeight": 600,
+                          "lineHeight": 1.5,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#DCEAFF"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n100",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "USB 输入 —",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n101",
+                  "width": 92.0,
+                  "height": 92.0,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n102",
+                      "x": 0.0,
+                      "y": 34.0,
+                      "width": 92.0,
+                      "height": "fit_content",
+                      "content": "72%",
+                      "fontFamily": "Inter",
+                      "fontSize": 22.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "textAlign": "center",
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "n103",
+                      "x": 0.0,
+                      "y": 0.0,
+                      "width": 92.0,
+                      "height": 92.0,
+                      "innerRadius": 0.82,
+                      "startAngle": -90.0,
+                      "sweepAngle": 259.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#A4FFDA"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "n104",
+                      "x": 0.0,
+                      "y": 0.0,
+                      "width": 92.0,
+                      "height": 92.0,
+                      "innerRadius": 0.82,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "rgba(255,255,255,0.27)"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n105",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "padding": [
+                13.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "stroke": {
+                "thickness": {
+                  "top": 1.0,
+                  "right": 0.0,
+                  "bottom": 0.0,
+                  "left": 0.0
+                },
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "rgba(255,255,255,0.22)"
+                  }
+                ]
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n106",
+                  "width": "fill_container",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n107",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "电池温度",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 11.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n108",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "33.2 °C",
+                      "fontFamily": "Inter",
+                      "fontSize": 17.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n109",
+                  "width": "fill_container",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n110",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "电池电压",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 11.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n111",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "8.52 V",
+                      "fontFamily": "Inter",
+                      "fontSize": 17.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n112",
+                  "width": "fill_container",
+                  "height": "fit_content",
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n113",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "电池电流",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 11.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#DCEAFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n114",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "0.18 A",
+                      "fontFamily": "Inter",
+                      "fontSize": 17.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n115",
+          "name": "动态模式",
+          "width": "fill_container",
+          "height": "fit_content",
+          "layout": "vertical",
+          "gap": 14.0,
+          "padding": 18.0,
+          "cornerRadius": 22.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#191F2B"
+            }
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "n116",
+              "name": "标题",
+              "width": "fill_container",
+              "height": 26.0,
+              "layout": "horizontal",
+              "gap": 8.0,
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n117",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "horizontal",
+                  "gap": 8.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon_font",
+                      "id": "n118",
+                      "iconFontName": "sparkles",
+                      "iconFontFamily": "lucide",
+                      "width": 20.0,
+                      "height": 20.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#97B7FF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n119",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "动态模式",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 18.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#F3F6FF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n120",
+                      "width": 18.0,
+                      "height": 18.0,
+                      "layout": "horizontal",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "cornerRadius": 9.0,
+                      "stroke": {
+                        "thickness": 1.4,
+                        "fill": [
+                          {
+                            "type": "solid",
+                            "color": "#AFBCD3"
+                          }
+                        ]
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "n121",
+                          "width": "fit_content",
+                          "height": "fit_content",
+                          "content": "?",
+                          "fontFamily": "Inter",
+                          "fontSize": 12.0,
+                          "fontWeight": 600,
+                          "lineHeight": 1.5,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#AFBCD3"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "n122",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "content": "33W 运行中",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12.0,
+                  "fontWeight": 600,
+                  "lineHeight": 1.5,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#87E9BC"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n123",
+              "name": "档位",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "horizontal",
+              "gap": 8.0,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n124",
+                  "name": "档位-原厂",
+                  "width": "fill_container",
+                  "height": 74.0,
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "cornerRadius": 15.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#242D3E"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n125",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "原厂",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 21.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#F3F6FF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n126",
+                  "name": "档位-33W",
+                  "width": "fill_container",
+                  "height": 74.0,
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "cornerRadius": 15.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#245CF3"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n127",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "33W",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 21.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n128",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "11 V / 3 A",
+                      "fontFamily": "Inter",
+                      "fontSize": 12.0,
+                      "fontWeight": 500,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#E6EDFF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n129",
+                  "name": "档位-55W",
+                  "width": "fill_container",
+                  "height": 74.0,
+                  "layout": "vertical",
+                  "gap": 3.0,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "cornerRadius": 15.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#242D3E"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n130",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "55W",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 21.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#F3F6FF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n131",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "11 V / 5 A",
+                      "fontFamily": "Inter",
+                      "fontSize": 12.0,
+                      "fontWeight": 500,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#AFBCD3"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n132",
+              "name": "充电加速行",
+              "width": "fill_container",
+              "height": 48.0,
+              "layout": "horizontal",
+              "padding": [
+                0.0,
+                12.0
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "cornerRadius": 14.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#242D3E"
+                }
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n133",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "horizontal",
+                  "gap": 8.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon_font",
+                      "id": "n134",
+                      "iconFontName": "flame",
+                      "iconFontFamily": "lucide",
+                      "width": 18.0,
+                      "height": 18.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#AFBCD3"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n135",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "充电加速",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14.0,
+                      "fontWeight": 600,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#F3F6FF"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n136",
+                  "name": "充电加速开关",
+                  "width": 46.0,
+                  "height": 27.0,
+                  "layout": "horizontal",
+                  "padding": 3.0,
+                  "justifyContent": "start",
+                  "alignItems": "center",
+                  "cornerRadius": 14.0,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#53617B"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "n137",
+                      "name": "充电加速开关-knob",
+                      "width": 21.0,
+                      "height": 21.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n138",
+              "name": "开关",
+              "width": "fill_container",
+              "height": "fit_content",
+              "layout": "vertical",
+              "gap": 2.0,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n139",
+                  "width": "fill_container",
+                  "height": 42.0,
+                  "layout": "horizontal",
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n140",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "开机自动应用",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#F3F6FF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n141",
+                      "name": "开机自启",
+                      "width": 46.0,
+                      "height": 27.0,
+                      "layout": "horizontal",
+                      "padding": 3.0,
+                      "justifyContent": "end",
+                      "alignItems": "center",
+                      "cornerRadius": 14.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#245CF3"
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "n142",
+                          "name": "开机自启-knob",
+                          "width": 21.0,
+                          "height": 21.0,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#FFFFFF"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n143",
+                  "width": "fill_container",
+                  "height": 42.0,
+                  "layout": "horizontal",
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n144",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "PPS 优先于 UFCS",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14.0,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#F3F6FF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n145",
+                      "name": "协议优先",
+                      "width": 46.0,
+                      "height": 27.0,
+                      "layout": "horizontal",
+                      "padding": 3.0,
+                      "justifyContent": "end",
+                      "alignItems": "center",
+                      "cornerRadius": 14.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#245CF3"
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "ellipse",
+                          "id": "n146",
+                          "name": "协议优先-knob",
+                          "width": 21.0,
+                          "height": 21.0,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#FFFFFF"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n147",
+          "name": "DTBO 配置",
+          "width": "fill_container",
+          "height": "fit_content",
+          "layout": "vertical",
+          "gap": 14.0,
+          "padding": 18.0,
+          "cornerRadius": 22.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#191F2B"
+            }
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "n148",
+              "width": "fill_container",
+              "height": 26.0,
+              "layout": "horizontal",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "n149",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "layout": "horizontal",
+                  "gap": 8.0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon_font",
+                      "id": "n150",
+                      "iconFontName": "sliders-horizontal",
+                      "iconFontFamily": "lucide",
+                      "width": 20.0,
+                      "height": 20.0,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#97B7FF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "n151",
+                      "width": "fit_content",
+                      "height": "fit_content",
+                      "content": "DTBO 配置",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 18.0,
+                      "fontWeight": 700,
+                      "lineHeight": 1.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#F3F6FF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "n152",
+                      "width": 18.0,
+                      "height": 18.0,
+                      "layout": "horizontal",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "cornerRadius": 9.0,
+                      "stroke": {
+                        "thickness": 1.4,
+                        "fill": [
+                          {
+                            "type": "solid",
+                            "color": "#AFBCD3"
+                          }
+                        ]
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "n153",
+                          "width": "fit_content",
+                          "height": "fit_content",
+                          "content": "?",
+                          "fontFamily": "Inter",
+                          "fontSize": 12.0,
+                          "fontWeight": 600,
+                          "lineHeight": 1.5,
+                          "fill": [
+                            {
+                              "type": "solid",
+                              "color": "#AFBCD3"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "n154",
+                  "width": "fit_content",
+                  "height": "fit_content",
+                  "content": "原厂 DTBO · 槽位 A",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12.0,
+                  "lineHeight": 1.5,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#AFBCD3"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

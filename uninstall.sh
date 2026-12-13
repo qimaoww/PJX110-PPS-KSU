@@ -2,9 +2,12 @@
 MODDIR="${0%/*}"
 . "$MODDIR/common.sh"
 
-# Release only the configured runtime UFCS override before DTBO recovery gates.
+# Release only configured runtime overrides before DTBO recovery gates.
 if [ -f "$MODDIR/bin/ufcs_control.sh" ]; then
   sh "$MODDIR/bin/ufcs_control.sh" restore || echo '[!] UFCS runtime restore failed; reboot to clear the override.'
+fi
+if [ -f "$MODDIR/bin/zeroflash_control.sh" ]; then
+  sh "$MODDIR/bin/zeroflash_control.sh" restore || echo '[!] Zero-flash runtime restore failed; reboot to clear the override.'
 fi
 
 device_ok || exit 0

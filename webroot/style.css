@@ -12,6 +12,17 @@
   --danger: #b13831;
   --alert: #ffede9;
   --green: #13744e;
+  --amber: #94641f;
+  --boost-bg: #fff8eb;
+  --boost-stroke: #f2cf8d;
+  --boost-icon-bg: #fcead0;
+  --boost-ink: #7c4a03;
+  --boost-sub: #94641f;
+  --boost-switch: #d9820b;
+  --pill-green-bg: #e7f6ef;
+  --pill-green-fg: #13744e;
+  --pill-amber-bg: #fcead0;
+  --pill-amber-fg: #8f5404;
   --switch: #bfc9da;
   --pad: 18px;
   --radius: 22px;
@@ -33,6 +44,17 @@
     --danger: #ffada6;
     --alert: #3a2229;
     --green: #87e9bc;
+    --amber: #ffd27d;
+    --boost-bg: #25221a;
+    --boost-stroke: #6b5224;
+    --boost-icon-bg: #3c311b;
+    --boost-ink: #ffe09e;
+    --boost-sub: #d6c296;
+    --boost-switch: #e8a230;
+    --pill-green-bg: #1d322b;
+    --pill-green-fg: #87e9bc;
+    --pill-amber-bg: #332b1b;
+    --pill-amber-fg: #ffd27d;
     --switch: #53617b;
   }
 }
@@ -83,6 +105,7 @@ button:disabled:not(.selected, .requested) { opacity: .48; }
 .heading svg { color: var(--accent); width: 21px; height: 21px; }
 .chip { color: var(--muted); font-size: 12px; font-weight: 550; }
 .chip.good { color: var(--green); }
+.chip.warn { color: var(--amber); }
 .chip.bad, .hint.error { color: var(--danger); }
 
 /* The wave is decorative. Only telemetry drives the segmented battery dial. */
@@ -161,6 +184,39 @@ button:disabled:not(.selected, .requested) { opacity: .48; }
 #modeRetry, #actionDetails { margin-top: 10px; }
 #actionDetails summary { color: var(--accent); font-size: 13px; min-height: 40px; }
 
+/* Zero-Flash runtime card + Charge Boost row (minimal v1.3.0 spec) */
+.zf-card { display: flex; flex-direction: column; gap: 12px; }
+.zf-card .profiles { margin-top: 2px; }
+.zf-card .hint { margin-top: 0; }
+.boost-row {
+  min-height: 48px; padding: 0 12px; border-radius: 14px;
+  background: var(--inset); border: 1px solid transparent;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.boost-row.active {
+  background: var(--boost-bg); border-color: var(--boost-stroke); color: var(--boost-ink);
+}
+.boost-row:has(input:disabled) { color: var(--muted); cursor: default; }
+.boost-label { display: flex; align-items: center; gap: 8px; }
+.boost-label svg { width: 18px; height: 18px; color: var(--muted); }
+.boost-row.active .boost-label svg { color: var(--boost-switch); }
+.zf-switches { display: flex; flex-direction: column; gap: 2px; }
+.switch-row { min-height: 44px; font-size: 14px; cursor: pointer; }
+.switch-row:has(input:disabled) { color: var(--muted); cursor: default; }
+.switch-input {
+  appearance: none; flex: none; margin: 0; width: 46px; height: 27px;
+  border-radius: 99px; padding: 3px; background: var(--switch);
+}
+.switch-input::after {
+  content: ''; display: block; width: 21px; height: 21px;
+  border-radius: 50%; background: white; box-shadow: 0 1px 3px #0001;
+}
+.switch-input:checked { background: var(--blue); }
+.switch-input.boost-switch:checked { background: var(--boost-switch); }
+.switch-input:checked::after { transform: translateX(19px); }
+.switch-input:disabled { opacity: .6; }
+#zfClearFuseBtn { align-self: flex-start; flex: 0 0 auto; }
+
 /* UFCS changes are immediate and independent of the DTBO profile. */
 .ufcs-card .heading { margin-bottom: 9px; }
 .ufcs-option { min-height: 46px; font-size: 14px; cursor: pointer; }
@@ -216,7 +272,7 @@ dialog::backdrop { background: #0e172c80; backdrop-filter: blur(4px); }
 .inline-confirm #cancelBtn { background: var(--card); }
 
 @media (prefers-reduced-motion: no-preference) {
-  button, .ufcs-option input, .ufcs-option input::after, summary::after { transition: background-color .15s, color .15s, transform .15s; }
+  button, .ufcs-option input, .ufcs-option input::after, .switch-input, .switch-input::after, .boost-row, summary::after { transition: background-color .15s, border-color .15s, color .15s, transform .15s; }
   button:enabled:active { transform: scale(.97); }
   #refreshBtn[aria-busy="true"] svg { animation: spin 1s linear infinite; }
   dialog[open] .dialog-inner { animation: reveal .16s ease-out; }
@@ -243,6 +299,7 @@ dialog::backdrop { background: #0e172c80; backdrop-filter: blur(4px); }
   .meter::before { bottom: 108px; }
   .metrics { padding-top: 20px; }
   .control { display: flex; flex-direction: column; }
+  .zf-card { align-self: start; }
   .modes { margin-top: 24px; }
   .profiles { margin-top: 22px; flex: 1; min-height: 94px; max-height: 140px; }
   .ufcs-card { align-self: start; }

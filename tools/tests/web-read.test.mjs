@@ -8,7 +8,8 @@ import {fileURLToPath} from 'node:url';
 const script=fileURLToPath(new URL('../../bin/web_read.sh',import.meta.url));
 test('bounded WebUI reader rejects mutations, arbitrary targets and extra arguments',()=>{
   for(const args of [[],['toggle.sh','pps55'],['../common.sh'],['/etc/passwd'],
-    ['ufcs_control.sh','set','1','1'],['status.sh','extra'],['ufcs_control.sh','boot']]) {
+    ['ufcs_control.sh','set','1','1'],['status.sh','extra'],['ufcs_control.sh','boot'],
+    ['zeroflash_control.sh','set','55','1'],['zeroflash_control.sh','boot'],['zeroflash_control.sh','clear_fuse']]) {
     const result=spawnSync('bash',[script,...args],{encoding:'utf8'});
     assert.equal(result.status,2,JSON.stringify(args)+result.stderr);
   }
@@ -28,5 +29,8 @@ test('native read deadline stops hung work and reader propagates successful outp
     fs.writeFileSync(path.join(dir,'status.sh'),'#!/bin/sh\necho schema=2\n');
     const ok=spawnSync('bash',[reader.replaceAll('\\','/'),'status.sh'],{encoding:'utf8'});
     assert.equal(ok.status,0,ok.stderr);assert.equal(ok.stdout.trim(),'schema=2');
+    fs.writeFileSync(path.join(dir,'zeroflash_control.sh'),'#!/bin/sh\necho "schema=1"\necho "state=ok"\n');
+    const zf=spawnSync('bash',[reader.replaceAll('\\','/'),'zeroflash_control.sh','status'],{encoding:'utf8'});
+    assert.equal(zf.status,0,zf.stderr);assert.ok(zf.stdout.includes('state=ok'));
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });

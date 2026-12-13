@@ -2,6 +2,7 @@ import {exec, execRead, toast} from './ksu.js';
 import {parseKV, telemetry} from './telemetry.js';
 import {controlState, modeHint, profileName, modeName} from './controls.js';
 import {mountUfcs} from './ufcs.js';
+import {mountZeroflash} from './zeroflash.js';
 
 const MODDIR = '/data/adb/modules/PJX110_PPS_KSU';
 const $ = id => document.getElementById(id);
@@ -12,8 +13,8 @@ let controls = controlState({}), snapshot = {}, actionBusy = false, dtboBusy = f
 let refreshBusy = false, telemetryFlight = null, pollTimer = null, lastTelemetryAt = 0, pollDelay = 5000;
 let pending = null, needsReboot = false, logBusy = false, scanBusy = false;
 let pollGeneration = 0;
-let dtboReadError = '', phase = '', activeRequest = null, ufcsBusy = false;
-let ufcsPanel;
+let dtboReadError = '', phase = '', activeRequest = null, ufcsBusy = false, zfBusy = false;
+let ufcsPanel, zeroflashPanel;
 
 function setText(id, value) {
   const node = $(id), text = String(value);
@@ -95,7 +96,7 @@ function renderScan() {
   $('scanBtn').setAttribute('aria-busy', String(scanBusy));
 }
 function renderControls() {
-  const locked = actionBusy || dtboBusy || ufcsBusy || Boolean(pending);
+  const locked = actionBusy || dtboBusy || ufcsBusy || zfBusy || Boolean(pending);
   for (const [target, id] of [['stock','stockBtn'],['pps33','pps33Btn'],['pps55','pps55Btn']]) {
     const selected = controls.profile === target;
     $(id).classList.toggle('selected', selected);
@@ -181,7 +182,7 @@ async function refreshAll() {
   // Let the pressed/loading feedback paint before crossing the native bridge.
   try {
     await new Promise(resolve => setTimeout(resolve, 32));
-    await Promise.allSettled([refreshTelemetry(), ufcsPanel?.refresh()]);
+    await Promise.allSettled([refreshTelemetry(), ufcsPanel?.refresh(), zeroflashPanel?.refresh()]);
   }
   finally {
     refreshBusy = false;
@@ -189,7 +190,7 @@ async function refreshAll() {
   }
 }
 function isAllowed(action) {
-  if (!action || actionBusy || ufcsBusy || dtboBusy) return false;
+  if (!action || actionBusy || ufcsBusy || zfBusy || dtboBusy) return false;
   if (action.signature && action.signature !== snapshotSignature()) return false;
   return action.type === 'profile' ? controls.canProfile(action.target)
     : action.type === 'enable' ? controls.canEnable
@@ -246,6 +247,7 @@ async function applyAction() {
   $('actionDetails').hidden = true;
   $('actionDetails').open = false;
   ufcsPanel?.render();
+  zeroflashPanel?.render();
   renderControls();
   const command = action.type === 'enable' ? `sh '${MODDIR}/bin/patch_mode.sh' enable`
     : action.type === 'recheck' ? `sh '${MODDIR}/bin/patch_mode.sh' recheck`
@@ -278,6 +280,7 @@ async function applyAction() {
     $('actionDetails').hidden = false;
     $('actionDetails').open = !ok;
     ufcsPanel?.render();
+    zeroflashPanel?.render();
     renderControls();
   }
 }
@@ -335,7 +338,7 @@ function scheduleTelemetry() {
   const generation = ++pollGeneration;
   if (document.hidden) return;
   pollTimer = setTimeout(async () => {
-    try { await Promise.allSettled([refreshTelemetry(), ufcsPanel?.refresh()]); }
+    try { await Promise.allSettled([refreshTelemetry(), ufcsPanel?.refresh(), zeroflashPanel?.refresh()]); }
     finally { if (generation === pollGeneration) scheduleTelemetry(); }
   }, pollDelay);
 }
@@ -372,12 +375,18 @@ document.addEventListener('visibilitychange', async () => {
   const generation = ++pollGeneration;
   if (!document.hidden) {
     if (Date.now() - lastTelemetryAt > 15000) markTelemetryStale('更新中');
-    await Promise.allSettled([refreshTelemetry(), ufcsPanel?.refresh()]);
+    await Promise.allSettled([refreshTelemetry(), ufcsPanel?.refresh(), zeroflashPanel?.refresh()]);
     if (generation === pollGeneration) scheduleTelemetry();
   }
 });
-ufcsPanel = mountUfcs({busy: () => actionBusy, setBusy: value => {
+ufcsPanel = mountUfcs({busy: () => actionBusy || zfBusy, setBusy: value => {
   ufcsBusy = value;
+  zeroflashPanel?.render();
+  renderControls();
+}});
+zeroflashPanel = mountZeroflash({busy: () => actionBusy || ufcsBusy, setBusy: value => {
+  zfBusy = value;
+  ufcsPanel?.render();
   renderControls();
 }});
 void refreshAll();

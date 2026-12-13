@@ -1,0 +1,481 @@
+#!/system/bin/sh
+BINDIR="${0%/*}"
+MODDIR="${BINDIR%/bin}"
+PPS_STATE_READ_ONLY=1
+. "$MODDIR/common.sh"
+
+# Zero-Flash runtime LKM controller. Never reads or writes any partition block.
+# Supports all 21 ColorOS 15/16/17 PJX110 firmwares via verified oplus_chg_v2.ko
+# SHA256 profile table, enforcing strict GKI 6.1 ABI, payload hash, DTBO
+# mutual-exclusion, and boot-guard auto-fuse protections.
+
+ZF_EXPECTED_KERNEL_GLOB="6.1.*-android14-11*"
+ZF_EXPECTED_KO_SHA="0bd7036bb49163a72156288669f598b60c2eb3ee4a66495faf4513a5012da964"
+ZF_EXPECTED_PROFILES_SHA="98bb3ad6011ac47984cff00027386d9995df85f71843fb656f7b27774ed87ed0"
+
+zf_paths() {
+  ZF_STATE="${ZEROFLASH_STATE_DIR:-$STATE_DIR}"
+  ZF_SYS="${ZEROFLASH_SYSFS_ROOT:-/sys}"
+  ZF_KO="${ZEROFLASH_KO_PATH:-$MODDIR/ko/pjx110_pps_runtime.ko}"
+  ZF_PROFILES="${ZEROFLASH_PROFILES_PATH:-$MODDIR/ko/zeroflash_profiles.tsv}"
+  ZF_MOD_PARAMS="$ZF_SYS/module/pjx110_pps_runtime/parameters"
+  ZF_DT_PPS="$ZF_SYS/firmware/devicetree/base/soc/oplus,pps_charge"
+  ZF_CONFIG="$ZF_STATE/zeroflash.conf"
+  ZF_PENDING="$ZF_STATE/zeroflash.pending"
+  ZF_FUSE="$ZF_STATE/zeroflash.fuse"
+  ZF_LOCK="$ZF_STATE/zeroflash.lock"
+}
+zf_paths
+
+zf_kv() { printf '%s=%s\n' "$1" "$2"; }
+zf_error() { zf_kv state error; zf_kv message "$1"; return 1; }
+
+zf_uname() {
+  if [ -n "${ZEROFLASH_FAKE_UNAME:-}" ]; then
+    printf '%s\n' "$ZEROFLASH_FAKE_UNAME"
+  else
+    uname -r 2>/dev/null
+  fi
+}
+
+zf_driver_path() {
+  if [ -n "${ZEROFLASH_DRIVER_PATH:-}" ]; then
+    [ -f "$ZEROFLASH_DRIVER_PATH" ] && [ ! -L "$ZEROFLASH_DRIVER_PATH" ] && { printf '%s\n' "$ZEROFLASH_DRIVER_PATH"; return 0; }
+    return 1
+  fi
+  for p in \
+    /vendor_dlkm/lib/modules/oplus_chg_v2.ko \
+    /vendor/lib/modules/oplus_chg_v2.ko \
+    /odm/lib/modules/oplus_chg_v2.ko
+  do
+    if [ -f "$p" ] && [ ! -L "$p" ]; then
+      printf '%s\n' "$p"
+      return 0
+    fi
+  done
+  return 1
+}
+
+zf_read_param() {
+  [ -r "$ZF_MOD_PARAMS/$1" ] || return 1
+  cat "$ZF_MOD_PARAMS/$1" 2>/dev/null
+}
+
+zf_module_loaded() {
+  [ -d "$ZF_MOD_PARAMS" ] && [ -r "$ZF_MOD_PARAMS/profile" ] && [ -r "$ZF_MOD_PARAMS/status" ]
+}
+
+zf_dtbo_has_pps() {
+  [ -d "$ZF_DT_PPS" ]
+}
+
+zf_lookup_profile() {
+  _want_sha="$1"
+  ZF_MATCH_FAMILY=""
+  ZF_MATCH_FIRMWARE=""
+  ZF_MATCH_TESTED="0"
+  ZF_MATCH_KMINOR=""
+  ZF_P_CPA_CURR=""
+  ZF_P_CPA_DIS=""
+  ZF_P_CPA_DEF=""
+  ZF_P_CPA_RDY=""
+  ZF_P_CPA_SUP=""
+  ZF_P_CPA_XDEF=""
+  ZF_P_CPA_PRIO=""
+  ZF_P_CPA_STRIDE=""
+  ZF_P_CPA_LOCK=""
+  ZF_P_VC_LOCK=""
+  ZF_P_PPS_OSTRAT=""
+  ZF_P_PPS_FO=""
+
+  [ -n "$_want_sha" ] && [ -f "$ZF_PROFILES" ] && [ ! -L "$ZF_PROFILES" ] || return 1
+  while IFS='|' read -r _sha _fam _fw _tst _kmin _curr _dis _def _rdy _sup _xdef _prio _stride _lock _vclk _ostrat _fo; do
+    case "$_sha" in ''|'#'*) continue ;; esac
+    if [ "$_sha" = "$_want_sha" ]; then
+      ZF_MATCH_FAMILY="$_fam"
+      ZF_MATCH_FIRMWARE="$_fw"
+      ZF_MATCH_TESTED="$_tst"
+      ZF_MATCH_KMINOR="$_kmin"
+      ZF_P_CPA_CURR="$_curr"
+      ZF_P_CPA_DIS="$_dis"
+      ZF_P_CPA_DEF="$_def"
+      ZF_P_CPA_RDY="$_rdy"
+      ZF_P_CPA_SUP="$_sup"
+      ZF_P_CPA_XDEF="$_xdef"
+      ZF_P_CPA_PRIO="$_prio"
+      ZF_P_CPA_STRIDE="$_stride"
+      ZF_P_CPA_LOCK="$_lock"
+      ZF_P_VC_LOCK="$_vclk"
+      ZF_P_PPS_OSTRAT="$_ostrat"
+      ZF_P_PPS_FO="$_fo"
+      return 0
+    fi
+  done < "$ZF_PROFILES"
+  return 1
+}
+
+zf_config_read() {
+  ZF_CFG_PROFILE=0
+  ZF_CFG_BOOT_APPLY=0
+  ZF_CFG_PPS_FIRST=0
+  ZF_CFG_BOOST=0
+  [ -e "$ZF_CONFIG" ] || return 0
+  [ -f "$ZF_CONFIG" ] && [ ! -L "$ZF_CONFIG" ] || return 1
+  awk -F= 'NF != 2 {bad=1}
+    $1 !~ /^(format|profile|boot_apply|pps_first|boost)$/ {bad=1}
+    seen[$1]++ {bad=1}
+    $1=="format" && $2!="1" {bad=1}
+    $1=="profile" && $2 !~ /^(0|33|55)$/ {bad=1}
+    $1=="boot_apply" && $2 !~ /^[01]$/ {bad=1}
+    $1=="pps_first" && $2 !~ /^[01]$/ {bad=1}
+    $1=="boost" && $2 !~ /^[01]$/ {bad=1}
+    END {if(bad || seen["format"]!=1 || seen["profile"]!=1 || seen["boot_apply"]!=1 || seen["pps_first"]!=1) exit 1}' "$ZF_CONFIG" || return 1
+  ZF_CFG_PROFILE="$(manifest_value "$ZF_CONFIG" profile)"
+  ZF_CFG_BOOT_APPLY="$(manifest_value "$ZF_CONFIG" boot_apply)"
+  ZF_CFG_PPS_FIRST="$(manifest_value "$ZF_CONFIG" pps_first)"
+  ZF_CFG_BOOST="$(manifest_value "$ZF_CONFIG" boost 2>/dev/null || echo 0)"
+  case "$ZF_CFG_BOOST" in 0|1) ;; *) ZF_CFG_BOOST=0 ;; esac
+  [ "$ZF_CFG_PROFILE" != 0 ] || [ "$ZF_CFG_BOOT_APPLY" = 0 ]
+}
+
+zf_config_write() {
+  _p="$1"; _b="$2"; _f="$3"; _boost="${4:-0}"
+  mkdir -p "$ZF_STATE" || return 1
+  [ ! -L "$ZF_CONFIG" ] || return 1
+  _tmp="$ZF_CONFIG.tmp.$$"
+  [ ! -e "$_tmp" ] || return 1
+  (umask 077; printf 'format=1\nprofile=%s\nboot_apply=%s\npps_first=%s\nboost=%s\n' "$_p" "$_b" "$_f" "$_boost" > "$_tmp") || { rm -f "$_tmp"; return 1; }
+  mv -f "$_tmp" "$ZF_CONFIG" || { rm -f "$_tmp"; return 1; }
+  sync
+}
+
+zf_check_env() {
+  ZF_COMPAT=0
+  ZF_REASON=""
+  ZF_KERNEL="$(zf_uname)"
+  ZF_KO_OK=0
+  ZF_PROFILES_OK=0
+  ZF_DRV_OK=0
+  ZF_DTBO_ACTIVE=0
+  ZF_LOADED=0
+  ZF_ACTIVE_PROFILE=0
+  ZF_ACTIVE_PPS_FIRST=0
+  ZF_ACTIVE_BOOST=0
+  ZF_PPS_FULL_VBAT=""
+  ZF_VC_CURR=""
+  ZF_FUSED=0
+  ZF_MATCH_FAMILY=""
+  ZF_MATCH_FIRMWARE=""
+  ZF_MATCH_TESTED="0"
+  ZF_MATCH_KMINOR=""
+
+  [ -f "$ZF_FUSE" ] && ZF_FUSED=1
+  if zf_module_loaded; then
+    ZF_LOADED=1
+    ZF_ACTIVE_PROFILE="$(zf_read_param profile)"
+    ZF_ACTIVE_PPS_FIRST="$(zf_read_param pps_first 2>/dev/null || echo 0)"
+    ZF_ACTIVE_BOOST="$(zf_read_param active_boost 2>/dev/null || zf_read_param boost 2>/dev/null || echo 0)"
+    ZF_PPS_FULL_VBAT="$(zf_read_param pps_full_vbat_now 2>/dev/null || echo '')"
+    ZF_VC_CURR="$(zf_read_param vc_max_curr_after 2>/dev/null || echo '')"
+    case "$ZF_ACTIVE_PROFILE" in 0|33|55) ;; *) ZF_ACTIVE_PROFILE=0 ;; esac
+    case "$ZF_ACTIVE_PPS_FIRST" in 0|1) ;; *) ZF_ACTIVE_PPS_FIRST=0 ;; esac
+    case "$ZF_ACTIVE_BOOST" in 0|1) ;; *) ZF_ACTIVE_BOOST=0 ;; esac
+  fi
+
+  if [ "$ZF_LOADED" = 0 ] && zf_dtbo_has_pps; then
+    ZF_DTBO_ACTIVE=1
+  fi
+
+  if [ -f "$ZF_KO" ] && [ ! -L "$ZF_KO" ]; then
+    _ko_sha="$(hash_file "$ZF_KO" 2>/dev/null)"
+    [ "$_ko_sha" = "$ZF_EXPECTED_KO_SHA" ] && ZF_KO_OK=1
+  fi
+
+  if [ -f "$ZF_PROFILES" ] && [ ! -L "$ZF_PROFILES" ]; then
+    _prof_sha="$(hash_file "$ZF_PROFILES" 2>/dev/null)"
+    [ "$_prof_sha" = "$ZF_EXPECTED_PROFILES_SHA" ] && ZF_PROFILES_OK=1
+  fi
+
+  _drv="$(zf_driver_path 2>/dev/null || true)"
+  if [ -n "$_drv" ] && [ "$ZF_PROFILES_OK" = 1 ]; then
+    _drv_sha="$(hash_file "$_drv" 2>/dev/null)"
+    if zf_lookup_profile "$_drv_sha"; then
+      ZF_DRV_OK=1
+    fi
+  fi
+
+  if [ "$ZF_DTBO_ACTIVE" = 1 ]; then
+    ZF_REASON="当前已运行 DTBO 模式，请先恢复原厂 DTBO 并重启后再用动态模式"
+    return 0
+  fi
+  if [ "$ZF_KO_OK" != 1 ] || [ "$ZF_PROFILES_OK" != 1 ]; then
+    ZF_REASON="动态模式内核模块或适配表缺失/校验失败，请重装模块"
+    return 0
+  fi
+  case "$ZF_KERNEL" in
+    6.1.*-android14-11*) ;;
+    *)
+      ZF_REASON="当前内核（$ZF_KERNEL）非 Android 14 GKI 6.1，请使用 DTBO 模式"
+      return 0
+      ;;
+  esac
+  if [ "$ZF_DRV_OK" != 1 ]; then
+    ZF_REASON="当前充电驱动（oplus_chg_v2.ko）未在 21 个已适配版本表中，请使用 DTBO 模式"
+    return 0
+  fi
+  ZF_COMPAT=1
+}
+
+zf_status() (
+  device_ok || { zf_error '仅支持 PJX110'; return 1; }
+  config_ok=1
+  zf_config_read || { config_ok=0; ZF_CFG_PROFILE=0; ZF_CFG_BOOT_APPLY=0; ZF_CFG_PPS_FIRST=0; ZF_CFG_BOOST=0; }
+  zf_check_env
+
+  zf_kv schema 1
+  zf_kv loaded "$ZF_LOADED"
+  zf_kv active_profile "$ZF_ACTIVE_PROFILE"
+  zf_kv active_pps_first "$ZF_ACTIVE_PPS_FIRST"
+  zf_kv active_boost "$ZF_ACTIVE_BOOST"
+  zf_kv pps_full_vbat "$ZF_PPS_FULL_VBAT"
+  zf_kv vc_max_curr "$ZF_VC_CURR"
+  zf_kv configured_profile "$ZF_CFG_PROFILE"
+  zf_kv boot_apply "$ZF_CFG_BOOT_APPLY"
+  zf_kv configured_pps_first "$ZF_CFG_PPS_FIRST"
+  zf_kv configured_boost "$ZF_CFG_BOOST"
+  zf_kv config_valid "$config_ok"
+  zf_kv fused "$ZF_FUSED"
+  zf_kv kernel "$ZF_KERNEL"
+  zf_kv expected_kernel "$ZF_EXPECTED_KERNEL_GLOB"
+  zf_kv ko_ok "$ZF_KO_OK"
+  zf_kv profiles_ok "$ZF_PROFILES_OK"
+  zf_kv driver_ok "$ZF_DRV_OK"
+  zf_kv matched_family "$ZF_MATCH_FAMILY"
+  zf_kv matched_firmware "$ZF_MATCH_FIRMWARE"
+  zf_kv hardware_tested "$ZF_MATCH_TESTED"
+  zf_kv dtbo_active "$ZF_DTBO_ACTIVE"
+
+  if [ "$ZF_DTBO_ACTIVE" = 1 ]; then
+    zf_kv state dtbo_active
+    zf_kv can_set 0
+    zf_kv message "$ZF_REASON"
+    return 0
+  fi
+  if [ "$ZF_COMPAT" != 1 ]; then
+    zf_kv state incompatible
+    zf_kv can_set 0
+    zf_kv message "$ZF_REASON"
+    return 0
+  fi
+
+  can_set=1
+  if [ "$ZF_LOADED" = 1 ] && [ ! -w "$ZF_MOD_PARAMS/profile" ]; then
+    can_set=0
+  fi
+  zf_kv state ok
+  zf_kv can_set "$can_set"
+  [ -z "$ZF_REASON" ] || zf_kv message "$ZF_REASON"
+)
+
+zf_run_insmod() {
+  _profile="$1"; _first="$2"; _boost="${3:-0}"
+  if [ -n "${ZEROFLASH_FAKE_INSMOD:-}" ]; then
+    "$ZEROFLASH_FAKE_INSMOD" "$ZF_KO" \
+      "activate=1" "profile=$_profile" "pps_first=$_first" "boost=$_boost" \
+      "cpa_curr_off=$ZF_P_CPA_CURR" "cpa_dis_off=$ZF_P_CPA_DIS" \
+      "cpa_def_off=$ZF_P_CPA_DEF" "cpa_rdy_off=$ZF_P_CPA_RDY" \
+      "cpa_sup_off=$ZF_P_CPA_SUP" "cpa_xdef_off=$ZF_P_CPA_XDEF" \
+      "cpa_prio_off=$ZF_P_CPA_PRIO" "cpa_stride=$ZF_P_CPA_STRIDE" \
+      "cpa_lock_off=$ZF_P_CPA_LOCK" "vc_lock_off=$ZF_P_VC_LOCK" \
+      "pps_ostrat_off=$ZF_P_PPS_OSTRAT" "pps_fo_off=$ZF_P_PPS_FO"
+  else
+    insmod "$ZF_KO" \
+      "activate=1" "profile=$_profile" "pps_first=$_first" "boost=$_boost" \
+      "cpa_curr_off=$ZF_P_CPA_CURR" "cpa_dis_off=$ZF_P_CPA_DIS" \
+      "cpa_def_off=$ZF_P_CPA_DEF" "cpa_rdy_off=$ZF_P_CPA_RDY" \
+      "cpa_sup_off=$ZF_P_CPA_SUP" "cpa_xdef_off=$ZF_P_CPA_XDEF" \
+      "cpa_prio_off=$ZF_P_CPA_PRIO" "cpa_stride=$ZF_P_CPA_STRIDE" \
+      "cpa_lock_off=$ZF_P_CPA_LOCK" "vc_lock_off=$ZF_P_VC_LOCK" \
+      "pps_ostrat_off=$ZF_P_PPS_OSTRAT" "pps_fo_off=$ZF_P_PPS_FO"
+  fi
+}
+
+zf_apply_loaded() {
+  _target="$1"; _first="$2"; _boost="${3:-0}"
+  # Apply profile first (enforces idle check in kernel; returns EBUSY if fast-charging).
+  if ! printf '%s\n' "$_target" > "$ZF_MOD_PARAMS/profile" 2>/dev/null; then
+    return 2
+  fi
+  if [ -w "$ZF_MOD_PARAMS/pps_first" ]; then
+    printf '%s\n' "$_first" > "$ZF_MOD_PARAMS/pps_first" 2>/dev/null || return 2
+  fi
+  if [ -w "$ZF_MOD_PARAMS/boost" ]; then
+    printf '%s\n' "$_boost" > "$ZF_MOD_PARAMS/boost" 2>/dev/null || return 2
+  fi
+  _read_p="$(zf_read_param profile)"
+  [ "$_read_p" = "$_target" ] || return 1
+  if [ -r "$ZF_MOD_PARAMS/active_boost" ]; then
+    _read_b="$(zf_read_param active_boost)"
+    _expect_b=0
+    [ "$_target" != 0 ] && [ "$_boost" = 1 ] && _expect_b=1
+    [ "$_read_b" = "$_expect_b" ] || return 1
+  fi
+  return 0
+}
+
+zf_mutate() (
+  action="$1"; target="${2:-}"; boot_apply="${3:-}"; pps_first="${4:-0}"; boost="${5:-0}"
+  if [ -z "${ZEROFLASH_SKIP_ROOT_CHECK:-}" ]; then
+    [ "$(id -u)" = 0 ] && device_ok || { zf_error '需要目标设备 Root 权限'; return 1; }
+  else
+    device_ok || { zf_error '仅支持 PJX110'; return 1; }
+  fi
+
+  case "$action" in
+    set)
+      case "$target:$boot_apply:$pps_first:$boost" in
+        0:0:0:0|0:0:1:0|0:0:0:1|0:0:1:1|\
+        33:0:0:0|33:0:0:1|33:0:1:0|33:0:1:1|33:1:0:0|33:1:0:1|33:1:1:0|33:1:1:1|\
+        55:0:0:0|55:0:0:1|55:0:1:0|55:0:1:1|55:1:0:0|55:1:0:1|55:1:1:0|55:1:1:1) ;;
+        *) zf_error '无效的动态模式参数'; return 1 ;;
+      esac
+      [ "$target" != 0 ] || boost=0
+      ;;
+    boot|restore|clear_fuse) ;;
+    *) return 1 ;;
+  esac
+
+  mkdir -p "$ZF_STATE" || return 1
+  acquire_dtbo_lock "$ZF_LOCK" || { zf_error '动态模式操作进行中，请稍候'; return 1; }
+  cleanup_zf() {
+    rc=$?
+    trap - EXIT INT TERM HUP
+    release_dtbo_lock "$ZF_LOCK"
+    exit "$rc"
+  }
+  trap cleanup_zf EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+
+  if [ "$action" = clear_fuse ]; then
+    rm -f "$ZF_FUSE" "$ZF_PENDING"
+    sync
+    zf_kv result cleared
+    zf_status
+    return 0
+  fi
+
+  if [ "$action" = restore ]; then
+    if zf_module_loaded; then
+      [ -w "$ZF_MOD_PARAMS/boost" ] && printf '0\n' > "$ZF_MOD_PARAMS/boost" 2>/dev/null || true
+      [ -w "$ZF_MOD_PARAMS/profile" ] && printf '0\n' > "$ZF_MOD_PARAMS/profile" 2>/dev/null || true
+    fi
+    rm -f "$ZF_CONFIG" "$ZF_PENDING" "$ZF_FUSE"
+    sync
+    zf_kv result restored
+    return 0
+  fi
+
+  if [ "$action" = boot ]; then
+    [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || return 0
+    # Boot-guard auto-fuse: if a previous insmod never cleared pending, trip fuse and skip.
+    if [ -e "$ZF_PENDING" ]; then
+      (umask 077; printf 'tripped=1\nreason=previous_boot_incomplete\n' > "$ZF_FUSE") || true
+      rm -f "$ZF_PENDING"
+      if zf_config_read; then
+        zf_config_write "$ZF_CFG_PROFILE" 0 "$ZF_CFG_PPS_FIRST" "$ZF_CFG_BOOST" || true
+      fi
+      sync
+      zf_kv result fused
+      zf_kv message '上次加载未正常完成，已自动熔断并关闭开机自启'
+      return 0
+    fi
+    [ ! -e "$ZF_FUSE" ] || return 0
+    zf_config_read || return 1
+    [ "$ZF_CFG_BOOT_APPLY" = 1 ] || return 0
+    case "$ZF_CFG_PROFILE" in 33|55) ;; *) return 0 ;; esac
+    target="$ZF_CFG_PROFILE"
+    boot_apply=1
+    pps_first="$ZF_CFG_PPS_FIRST"
+    boost="$ZF_CFG_BOOST"
+  fi
+
+  zf_check_env
+  if [ "$ZF_DTBO_ACTIVE" = 1 ]; then
+    zf_error "$ZF_REASON"
+    return 1
+  fi
+  if [ "$ZF_COMPAT" != 1 ]; then
+    zf_error "$ZF_REASON"
+    return 1
+  fi
+
+  if [ "$ZF_LOADED" = 1 ]; then
+    zf_apply_loaded "$target" "$pps_first" "$boost"
+    rc=$?
+    if [ "$rc" -eq 2 ]; then
+      zf_error '当前正在快充或接口拒绝写入，请先拔掉充电线再切换档位'
+      return 1
+    elif [ "$rc" -ne 0 ]; then
+      zf_error '热切换回读校验失败，请刷新状态'
+      return 1
+    fi
+  else
+    if [ "$target" = 0 ]; then
+      # Already stock and module not loaded; just persist config cleanly.
+      :
+    else
+      # Set pending guard before insmod so an unexpected crash trips boot-guard next boot.
+      (umask 077; printf 'profile=%s\nboost=%s\n' "$target" "$boost" > "$ZF_PENDING") || { zf_error '无法写入熔断保护标记'; return 1; }
+      sync
+      if ! zf_run_insmod "$target" "$pps_first" "$boost"; then
+        rm -f "$ZF_PENDING"
+        sync
+        zf_error '内核模块加载失败（可能正在快充或状态异常），请拔线后重试'
+        return 1
+      fi
+      if [ "$action" = boot ] && [ -z "${ZEROFLASH_SKIP_BOOT_SLEEP:-}" ]; then
+        sleep 2
+      fi
+      _st="$(zf_read_param status 2>/dev/null || echo '')"
+      _pf="$(zf_read_param profile 2>/dev/null || echo '')"
+      if [ "$_st" != 2 ] || [ "$_pf" != "$target" ]; then
+        rm -f "$ZF_PENDING"
+        sync
+        zf_error "模块加载状态异常（status=${_st:-?} profile=${_pf:-?}），建议重启恢复原厂"
+        return 1
+      fi
+      rm -f "$ZF_PENDING"
+      sync
+    fi
+  fi
+
+  if [ "$action" = set ]; then
+    rm -f "$ZF_FUSE"
+    zf_config_write "$target" "$boot_apply" "$pps_first" "$boost" || { zf_error '配置保存失败'; return 1; }
+  fi
+
+  zf_kv result applied
+  zf_status
+)
+
+zf_main() {
+  case "${1:-status}" in
+    status) [ "$#" -le 1 ] && zf_status ;;
+    set)
+      if [ "$#" = 3 ]; then
+        zf_mutate set "$2" "$3" 0 0
+      elif [ "$#" = 4 ]; then
+        zf_mutate set "$2" "$3" "$4" 0
+      elif [ "$#" = 5 ]; then
+        zf_mutate set "$2" "$3" "$4" "$5"
+      else
+        zf_error 'usage: zeroflash_control.sh set <0|33|55> <0|1> [0|1] [0|1]'
+      fi
+      ;;
+    boot|restore|clear_fuse) [ "$#" = 1 ] && zf_mutate "$1" ;;
+    *) zf_error 'usage: zeroflash_control.sh status|set <0|33|55> <0|1> [0|1] [0|1]|boot|restore|clear_fuse' ;;
+  esac
+}
+zf_main "$@"

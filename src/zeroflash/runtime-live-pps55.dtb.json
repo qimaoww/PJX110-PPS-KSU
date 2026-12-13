@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "kind": "detached-runtime-fdt",
+  "profile": "pps55",
+  "live_fdt_sha256": "43dc360b3035d44fb0381b7c487829dfa8fca5cd9930cb472947478917526ab6",
+  "template_sha256": "c17cab3262b31c33c684140bbed12d50a53f8998d34adcb61e7f47d2bbb4aec6",
+  "payload_sha256": "aa6390062fc7166046e0f2c1ace824cb1c45148793ca50f5726cd0c1c04d9d39",
+  "payload_bytes": 10368,
+  "phandles": {
+    "adsp_pps": 2074,
+    "existing_cp": 1455,
+    "existing_dpdm": 1443,
+    "virtual_pps": 2075
+  },
+  "new_nodes": [
+    "/soc/qcom,pmic_glink/qcom,battery_charger/oplus,adsp_pps",
+    "/soc/oplus,virtual_pps",
+    "/soc/oplus,pps_charge"
+  ],
+  "cp_input_limit_required_ma": 5000,
+  "activation_implemented": false
+}

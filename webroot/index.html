@@ -58,6 +58,31 @@
     </div>
   </section>
 
+  <section class="card zf-card" aria-label="动态模式控制">
+    <div class="row heading">
+      <h2>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M19 16v4m-2-2h4M5 4v3M3.5 5.5h3"/></svg>
+        动态模式<button class="help-btn" aria-label="动态模式说明" aria-controls="zfHelp" aria-haspopup="dialog">?</button>
+      </h2>
+      <span class="chip" id="zfStatus" role="status">读取中</span>
+    </div>
+    <div class="profiles" role="group" aria-label="动态模式档位" aria-describedby="zfHint">
+      <button class="profile" id="zfStockBtn" disabled><span class="name">原厂</span></button>
+      <button class="profile" id="zfPps33Btn" disabled><span class="name">33W</span><span class="meta">11 V / 3 A</span></button>
+      <button class="profile" id="zfPps55Btn" disabled><span class="name">55W</span><span class="meta">11 V / 5 A</span></button>
+    </div>
+    <label class="row boost-row" id="zfBoostBox" for="zfBoost">
+      <span class="boost-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.6 3.5-2.5 5.4-2.5 8.5a3.5 3.5 0 0 0 7 0c0-1.6-.7-3-1.6-4.2 2.4 1.3 4.1 3.9 4.1 6.8a7 7 0 1 1-14 0c0-4.2 3.3-7.4 7-11.1Z"/></svg>充电加速</span>
+      <input class="switch-input boost-switch" id="zfBoost" type="checkbox" role="switch" aria-describedby="zfHint" disabled>
+    </label>
+    <div class="zf-switches">
+      <label class="row switch-row" for="zfBootApply"><span>开机自动应用</span><input class="switch-input" id="zfBootApply" type="checkbox" role="switch" aria-describedby="zfHint" disabled></label>
+      <label class="row switch-row" for="zfPpsFirst"><span>PPS 优先于 UFCS</span><input class="switch-input" id="zfPpsFirst" type="checkbox" role="switch" aria-describedby="zfHint" disabled></label>
+    </div>
+    <p class="hint" id="zfHint" role="status" aria-atomic="true"></p>
+    <button class="secondary" id="zfClearFuseBtn" hidden>清除熔断标记</button>
+  </section>
+
   <section class="card control" aria-label="DTBO 档位控制">
     <div class="row heading">
       <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4m4 0h10M3 12h10m4 0h4M3 19h4m4 0h10"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="19" r="2"/></svg>DTBO 配置<button class="help-btn" aria-label="DTBO 配置说明" aria-controls="dtboHelp" aria-haspopup="dialog">?</button></h2>
@@ -113,7 +138,8 @@
       <div class="kv"><span>最后写入槽</span><code id="rescueLastSlot">—</code></div>
       <div class="kv"><span>Bootloader（参考）</span><code id="bootState">—</code></div>
       <div class="kv"><span>Root 连接</span><code id="bridgeStatus">—</code></div>
-      <div class="kv"><span>模块版本</span><code>v1.2.3</code></div>
+      <div class="kv"><span>动态模式状态</span><code id="zfLabel">—</code></div>
+      <div class="kv"><span>模块版本</span><code>v1.3.0</code></div>
       <h3>充电测量</h3>
       <div class="kv"><span>Cell 1 / Cell 2</span><code id="cells">—</code></div>
       <div class="kv"><span>Cell 来源</span><code id="cellSource">—</code></div>
@@ -151,6 +177,16 @@ sh /data/adb/PJX110_PPS_KSU/rescue/restore_stock.sh restore last</pre>
     <pre id="logOutput"></pre>
   </section>
 </main>
+<dialog class="help-dialog" id="zfHelp" aria-labelledby="zfHelpTitle">
+  <form method="dialog" class="dialog-inner">
+    <h2 id="zfHelpTitle">动态模式与充电加速</h2>
+    <p>动态模式在内存中动态启用 PPS，完全不刷写任何分区，支持 原厂 / 33W / 55W 免重启热切换（需拔线空闲时切换），重启即还原原厂状态。</p>
+    <p>开启「充电加速」后：亮屏使用 App 时解除系统 COOL_DOWN 降流，并启用平滑 8 阶 CC-CV 高功率 PPS 曲线（至 4.53V 后按 5A→4.5A→4A→3.5A→3A→2.5A→2.2A→1.9A 逐级平滑递减至 4.54V 截止，消除原厂 5A 直降 2.5A 掉崖）；41°C+ 电池高温降流、接口过温与过流保护均完整保留。</p>
+    <p>勾选「开机自动应用」后，系统自带开机熔断保护：若某次加载未正常完成，下次开机自动熔断跳过，确保不会循环重启。</p>
+    <p>支持一加 Ace 3 Pro 全部 21 个 ColorOS 15 / 16 / 17 固件版本（16.0.2.400 已实机验证，其余 20 个版本已按驱动 SHA256 逐一静态校验并匹配结构偏移，不匹配时自动拒绝加载）；若已刷写 DTBO 模式，请先恢复原厂 DTBO 并重启。</p>
+    <button autofocus>知道了</button>
+  </form>
+</dialog>
 <dialog class="help-dialog" id="dtboHelp" aria-labelledby="dtboHelpTitle">
   <form method="dialog" class="dialog-inner">
     <h2 id="dtboHelpTitle">DTBO 配置</h2>
