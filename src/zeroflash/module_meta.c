@@ -118,6 +118,7 @@ PARAM_RO(active_profile);
 PARAM_RO(active_boost);
 PARAM_RO(pps_chip_verified);
 PARAM_RO(pps_full_vbat_now);
+PARAM_RO(led_filter_registered);
 PARAM_RO(status);
 PARAM_RO(failure_code);
 PARAM_RO(module_pinned);

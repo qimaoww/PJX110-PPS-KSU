@@ -65,6 +65,7 @@ struct property;
 struct device;
 struct oplus_chg_ic_dev;
 struct kernel_param;
+struct votable;
 
 struct cpa_prio_entry {
 	s32 type;
@@ -186,6 +187,7 @@ int active_profile = 0;    /* 0, 33, or 55 currently applied in RAM */
 int active_boost = 0;      /* 0 or 1 currently applied in RAM */
 int pps_chip_verified = 0;
 int pps_full_vbat_now = 0;
+int led_filter_registered = 0;
 
 /* Writable persistent FDT buffer (of_fdt_unflatten_tree points property values into it) */
 static unsigned char fdt_work_buf[sizeof(pps55_fdt_payload)] __attribute__((aligned(8)));
@@ -217,6 +219,7 @@ static void *g_fn_mms_get_by_name;
 static void *g_fn_mms_get_drvdata;
 static void *g_fn_find_votable;
 static void *g_fn_vote;
+static void *g_fn_votable_add_check_func;
 static void *g_pps_curr_votable;
 static void *g_pps_disable_votable;
 static void *g_cool_down_votable;
@@ -302,6 +305,13 @@ static int guarded_vote(void *address, void *votable, const char *client,
 {
 	typedef int (*vote_fn)(void *, const char *, _Bool, int, _Bool);
 	return ((vote_fn)address)(votable, client, (_Bool)(state != 0), val, (_Bool)(step != 0));
+}
+
+__attribute__((no_sanitize("kcfi"), noinline))
+static int guarded_votable_add_check_func(void *address, void *votable, void *check_fn)
+{
+	typedef int (*add_chk_fn)(void *, void *);
+	return ((add_chk_fn)address)(votable, check_fn);
 }
 
 static void *lookup(void *lookup_address, const char *name)
@@ -410,6 +420,25 @@ static void dump_cpa_state(const char *tag, u8 *cpa)
 	}
 }
 
+/*
+ * Official OPLUS votable check_func callback registered on PPS_CURR.
+ * When boost=1 is active, rejects ONLY the bright-screen -500mA LED_ON_VOTER
+ * throttle while keeping all hardware thermal/current/FCL/step voters intact.
+ * Unvoting (state == 0) is always permitted.
+ */
+int pps_boost_curr_filter(struct votable *votable, void *data,
+			  const char *client_str, _Bool state,
+			  int val, _Bool step)
+{
+	(void)votable;
+	(void)data;
+	(void)val;
+	(void)step;
+	if (active_boost && state && str_eq(client_str, "LED_ON_VOTER"))
+		return -EINVAL;
+	return 0;
+}
+
 static int ensure_pps_chip_verified(void)
 {
 	void *pps_topic;
@@ -500,6 +529,8 @@ static int apply_boost_state(int want_boost, int current_profile)
 	}
 	mutex_unlock(cpa_data + cpa_lock_off);
 
+	active_boost = effective;
+
 	if (g_fn_vote) {
 		if (!g_cool_down_votable && g_fn_find_votable)
 			g_cool_down_votable = guarded_find_votable(g_fn_find_votable, "COOL_DOWN");
@@ -507,11 +538,14 @@ static int apply_boost_state(int want_boost, int current_profile)
 			guarded_vote(g_fn_vote, g_cool_down_votable, PPS_BOOST_VOTER_NAME,
 				     effective ? 1 : 0, 0, 0);
 		}
+		if (!g_pps_curr_votable && g_fn_find_votable)
+			g_pps_curr_votable = guarded_find_votable(g_fn_find_votable, "PPS_CURR");
+		if (effective && g_pps_curr_votable)
+			guarded_vote(g_fn_vote, g_pps_curr_votable, "LED_ON_VOTER", 0, 0, 0);
 	}
 
-	active_boost = effective;
-	_printk(KERN_INFO "PJX110_PPS_RUNTIME: boost=%d (effective=%d, full_vbat=%d mV)\n",
-		want_boost, effective, pps_full_vbat_now);
+	_printk(KERN_INFO "PJX110_PPS_RUNTIME: boost=%d (effective=%d, full_vbat=%d mV, led_filter=%d)\n",
+		want_boost, effective, pps_full_vbat_now, led_filter_registered);
 	return 0;
 }
 
@@ -791,6 +825,7 @@ struct runtime_syms {
 	void *of_find_dev;
 	void *find_votable;
 	void *vote;
+	void *votable_add_check_func;
 	void *param_set_int;
 	void *param_get_int;
 };
@@ -824,6 +859,7 @@ static int resolve_runtime_symbols(struct runtime_syms *s)
 	s->of_find_dev     = lookup(lookup_address, "of_find_device_by_node");
 	s->find_votable    = lookup(lookup_address, "find_votable");
 	s->vote            = lookup(lookup_address, "vote");
+	s->votable_add_check_func = lookup(lookup_address, "votable_add_check_func");
 	s->param_set_int   = lookup(lookup_address, "param_set_int");
 	s->param_get_int   = lookup(lookup_address, "param_get_int");
 
@@ -835,9 +871,16 @@ static int resolve_runtime_symbols(struct runtime_syms *s)
 	    !cfi_is(s->mms_get_drvdata, 0x00ec9861U) ||
 	    !cfi_is(s->find_votable, 0x5f24bcacU) ||
 	    !cfi_is(s->vote, 0xef4879dbU) ||
+	    !cfi_is(s->votable_add_check_func, 0x23b37acbU) ||
 	    !s->g_bcdev_ptr || !s->native_virqs || !s->tree_lock ||
 	    !s->of_find_dev || !s->param_set_int || !s->param_get_int) {
 		_printk(KERN_ERR "PJX110_PPS_RUNTIME: runtime symbol or CFI verification failed\n");
+		return 0;
+	}
+
+	if (!cfi_is((void *)pps_boost_curr_filter, 0xffebab9eU)) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: pps_boost_curr_filter kCFI mismatch (0x%x != 0xffebab9e)\n",
+			*(volatile u32 *)((u8 *)pps_boost_curr_filter - 4));
 		return 0;
 	}
 
@@ -856,6 +899,7 @@ static int resolve_runtime_symbols(struct runtime_syms *s)
 	g_fn_mms_get_drvdata = s->mms_get_drvdata;
 	g_fn_find_votable = s->find_votable;
 	g_fn_vote = s->vote;
+	g_fn_votable_add_check_func = s->votable_add_check_func;
 	return 1;
 }
 
@@ -1255,6 +1299,15 @@ static int activate_runtime(const struct runtime_syms *s)
 	/* Now PPS_CURR and PPS_DISABLE votables exist; apply exact requested profile (0/33/55) */
 	if (apply_runtime_profile(final_profile, pps_first, 1) != 0)
 		return 14;
+
+	/* Register official votable check_func on PPS_CURR to filter LED_ON_VOTER when boost=1 */
+	if (g_pps_curr_votable && g_fn_votable_add_check_func && !led_filter_registered) {
+		if (guarded_votable_add_check_func(g_fn_votable_add_check_func,
+						   g_pps_curr_votable,
+						   (void *)pps_boost_curr_filter) == 0) {
+			led_filter_registered = 1;
+		}
+	}
 
 	/* Verify oplus_pps struct fingerprint & apply requested boost (0/1) */
 	if (!ensure_pps_chip_verified())
