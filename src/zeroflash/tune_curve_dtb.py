@@ -25,9 +25,20 @@ def make_curve(steps):
     return bytes(out)
 
 
+def make_lcf_curve(steps):
+    """steps: list of (curr_ma, vbat_mv, exit_flag)"""
+    out = bytearray()
+    for curr, vbat, ex in steps:
+        out += struct.pack(">3I", curr, vbat, ex)
+    return bytes(out)
+
+
 # Smooth multi-step CC-CV curves for pps_charge_oplus_strategy (used ONLY when boost=1).
-# Keeps the exact same 4530 mV / 4540 mV battery voltage ceiling as stock, eliminating the
-# stock 5000 mA -> 2500 mA (-50%) cliff drop that caused sudden ~120 mV voltage collapse.
+# Keeps the exact same 4530 mV / 4540 mV battery voltage ceiling as stock, eliminating both:
+#  1) the stock 5000 mA -> 2500 mA (-50%) mid-charge cliff, and
+#  2) premature PPS exit at 1600/1900 mA (~90% SOC) that forced the last 10% into ~1.3-2.7W
+#     non-FFC buck trickle. Extending smoothly down to 800 mA (above stock little_cold 700 mA)
+#     lets PPS direct-charge carry the battery all the way to ~97-99% SOC safely.
 # Cold (little_cold, cool), hot (warm), and stock third_strategy curves remain untouched.
 SMOOTH_NORMAL_HIGH_0_85 = make_curve([
     (4530, 5000, 0),
@@ -36,14 +47,20 @@ SMOOTH_NORMAL_HIGH_0_85 = make_curve([
     (4530, 3500, 0),
     (4530, 3000, 0),
     (4530, 2500, 0),
-    (4530, 2200, 0),
-    (4540, 1900, 1),
+    (4530, 2000, 0),
+    (4530, 1600, 0),
+    (4530, 1300, 0),
+    (4530, 1000, 0),
+    (4540, 800, 1),
 ])
 SMOOTH_NORMAL_HIGH_85_95 = make_curve([
     (4530, 3000, 0),
     (4530, 2500, 0),
-    (4530, 2200, 0),
-    (4540, 1900, 1),
+    (4530, 2000, 0),
+    (4530, 1600, 0),
+    (4530, 1300, 0),
+    (4530, 1000, 0),
+    (4540, 800, 1),
 ])
 
 SMOOTH_NORMAL_LOW_0_85 = make_curve([
@@ -54,12 +71,18 @@ SMOOTH_NORMAL_LOW_0_85 = make_curve([
     (4530, 3000, 0),
     (4530, 2500, 0),
     (4530, 2000, 0),
-    (4540, 1600, 1),
+    (4530, 1600, 0),
+    (4530, 1300, 0),
+    (4530, 1000, 0),
+    (4540, 800, 1),
 ])
 SMOOTH_NORMAL_LOW_85_95 = make_curve([
     (4530, 2500, 0),
     (4530, 2000, 0),
-    (4540, 1600, 1),
+    (4530, 1600, 0),
+    (4530, 1300, 0),
+    (4530, 1000, 0),
+    (4540, 800, 1),
 ])
 
 SMOOTH_LITTLE_COOL_0_85 = make_curve([
@@ -69,13 +92,29 @@ SMOOTH_LITTLE_COOL_0_85 = make_curve([
     (4530, 3000, 0),
     (4530, 2500, 0),
     (4530, 2000, 0),
-    (4530, 1500, 0),
-    (4540, 1000, 1),
+    (4530, 1600, 0),
+    (4530, 1300, 0),
+    (4530, 1000, 0),
+    (4540, 800, 1),
 ])
 SMOOTH_LITTLE_COOL_85_95 = make_curve([
     (4530, 2000, 0),
-    (4530, 1500, 0),
-    (4540, 1000, 1),
+    (4530, 1600, 0),
+    (4530, 1300, 0),
+    (4530, 1000, 0),
+    (4540, 800, 1),
+])
+
+# Align low-current-full (LCF) thresholds for 20-35C (t4) and 35-43C (t5) with the 800 mA
+# exit step so LCF does not kill PPS prematurely at 1450-1800 mA (~90% SOC) without FFC.
+# Note: when boost=0, stock third_strategy caps Vbat at 4460/4470 mV (< 4500 mV), so these
+# LCF entries (>= 4500 mV) are completely inert when boost=0.
+LCF_EXTENDED_TAIL = make_lcf_curve([
+    (700, 4540, 0),
+    (600, 4535, 0),
+    (500, 4520, 0),
+    (450, 4510, 0),
+    (400, 4500, 1),
 ])
 
 SOC_0_85 = {
@@ -88,23 +127,26 @@ SOC_0_85 = {
 
 
 def replacement_for(stack, pname):
-    if "pps_charge_oplus_strategy" not in stack:
+    if "pps_charge_oplus_strategy" in stack:
+        soc = stack[-1]
+        if soc in SOC_0_85:
+            if pname == "strategy_temp_normal_high":
+                return SMOOTH_NORMAL_HIGH_0_85
+            if pname == "strategy_temp_normal_low":
+                return SMOOTH_NORMAL_LOW_0_85
+            if pname == "strategy_temp_little_cool":
+                return SMOOTH_LITTLE_COOL_0_85
+        elif soc == "strategy_soc_range_high":
+            if pname == "strategy_temp_normal_high":
+                return SMOOTH_NORMAL_HIGH_85_95
+            if pname == "strategy_temp_normal_low":
+                return SMOOTH_NORMAL_LOW_85_95
+            if pname == "strategy_temp_little_cool":
+                return SMOOTH_LITTLE_COOL_85_95
         return None
-    soc = stack[-1]
-    if soc in SOC_0_85:
-        if pname == "strategy_temp_normal_high":
-            return SMOOTH_NORMAL_HIGH_0_85
-        if pname == "strategy_temp_normal_low":
-            return SMOOTH_NORMAL_LOW_0_85
-        if pname == "strategy_temp_little_cool":
-            return SMOOTH_LITTLE_COOL_0_85
-    elif soc == "strategy_soc_range_high":
-        if pname == "strategy_temp_normal_high":
-            return SMOOTH_NORMAL_HIGH_85_95
-        if pname == "strategy_temp_normal_low":
-            return SMOOTH_NORMAL_LOW_85_95
-        if pname == "strategy_temp_little_cool":
-            return SMOOTH_LITTLE_COOL_85_95
+    if ("pps_oplus_lcf_strategy" in stack or "pps_third_lcf_strategy" in stack) and stack[-1] == "strategy_temp_range_curves":
+        if pname in ("strategy_temp_range_t4", "strategy_temp_range_t5"):
+            return LCF_EXTENDED_TAIL
     return None
 
 
@@ -190,9 +232,9 @@ def main():
     dtb = Path(__file__).resolve().parent / "runtime-live-pps55.dtb"
     orig = dtb.read_bytes()
     rebuilt, patched = rebuild_fdt(orig)
-    assert patched == 18, f"Expected 18 tuned curves, got {patched}"
+    assert patched == 22, f"Expected 22 tuned curves (18 CC-CV + 4 LCF), got {patched}"
     dtb.write_bytes(rebuilt)
-    print(f"Tuned {dtb.name}: {len(orig)} -> {len(rebuilt)} bytes ({patched} smooth CC-CV curves applied)")
+    print(f"Tuned {dtb.name}: {len(orig)} -> {len(rebuilt)} bytes ({patched} tuned curves applied)")
 
 
 if __name__ == "__main__":
