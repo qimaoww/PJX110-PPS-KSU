@@ -33,7 +33,7 @@
    - 随后通过 `of_platform_device_create` 依次创建 `oplus,virtual_pps` 与 `oplus,pps_charge` 平台设备，由原厂 `oplus_chg_v2.ko` 自动完成 probe 与 votable 初始化。
 
 4. **多版本偏移表校验与免重启热切换（0 / 33W / 55W）**
-   - 控制器脚本 `bin/zeroflash_control.sh` 在加载前校验 `.ko` 与 `ko/zeroflash_profiles.tsv` 自身 SHA256，再计算设备 `/vendor_dlkm/lib/modules/oplus_chg_v2.ko` 的 SHA256，匹配对应固件的 12 项结构体偏移（自动兼容 ColorOS 15 的 12 字节 CPA 槽位 / 无锁 Virtual CP / `15.0.0.600` 镜像位，以及 ColorOS 16/17 的 16 字节 CPA 槽位 / `0xc0` 互斥锁）。
+   - 控制器脚本 `bin/zeroflash_control.sh` 在加载前校验 `.ko` 与 `ko/zeroflash_profiles.tsv` 自身 SHA256，再计算设备 `/vendor_dlkm/lib/modules/oplus_chg_v2.ko` 的 SHA256，匹配对应固件的结构体偏移（自动兼容 ColorOS 15 的 12 字节 CPA 槽位 / 无锁 Virtual CP，以及 ColorOS 16/17 的 16 字节 CPA 槽位 / `0xc0` 互斥锁）。
    - 模块在写入任何结构体前先执行多点内存指纹检查（如原厂 `default=0x1b`、`supported=0x3b`、5 协议槽位完整且槽位 5 为空、Virtual CP 初始上限为 `3000 mA`），并确认当前未处于快充状态（否则返回 `-EBUSY` 拒绝切换）。
    - 激活后通过 `/sys/module/pjx110_pps_runtime/parameters/{profile,pps_first,boost}` 实现免重启热切：
      - **33W / 55W**：按所选档位更新 CPA 优先级表（`33000 mW` 或 `55000 mW`）、Virtual CP 输入电流上限（`3000 mA` 或 `5000 mA`），并通过原生 `PPS_CURR`（`MAX_VOTER`）与 `PPS_DISABLE`（`USER_VOTER`）生效。

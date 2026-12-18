@@ -177,7 +177,7 @@ assert_contains "$out" "state=incompatible" "unknown driver refused"
 assert_contains "$out" "driver_ok=0" "unknown driver_ok=0"
 assert_contains "$out" "can_set=0" "unknown driver disables set"
 
-# 10. Multi-firmware ColorOS 15 (15_600: stride=12, cpa_xdef=688, vc_lock=0) & ColorOS 17 (17_200: 6.1.157)
+# 10. Multi-firmware ColorOS 15 (15_600: stride=12, cpa_xdef=0, vc_lock=0) & ColorOS 17 (17_200: 6.1.157)
 MOD_MULTI="$WORK/mod_multi"
 cp -r "$MOD" "$MOD_MULTI"
 DRV_15_600="$WORK/fake_15_600.ko"
@@ -202,7 +202,7 @@ assert_contains "$out" "matched_family=15_600" "15_600 family"
 assert_contains "$out" "hardware_tested=0" "15_600 experimental"
 insmod_15="$(cat "$INSMOD_LOG")"
 assert_contains "$insmod_15" "cpa_curr_off=648" "15_600 cpa_curr_off"
-assert_contains "$insmod_15" "cpa_xdef_off=688" "15_600 cpa_xdef_off"
+assert_contains "$insmod_15" "cpa_xdef_off=0" "15_600 cpa_xdef_off must be 0"
 assert_contains "$insmod_15" "cpa_prio_off=696" "15_600 cpa_prio_off"
 assert_contains "$insmod_15" "cpa_stride=12" "15_600 cpa_stride=12"
 assert_contains "$insmod_15" "vc_lock_off=0" "15_600 vc_lock_off=0"
@@ -224,9 +224,26 @@ assert_contains "$insmod_17" "vc_lock_off=192" "17_200 vc_lock_off=192"
 assert_contains "$insmod_17" "pps_ostrat_off=2024" "17_200 pps_ostrat_off"
 assert_contains "$insmod_17" "pps_fo_off=2548" "17_200 pps_fo_off"
 
-# 11. Restore cleans config & fuse
+# 11. Failing insmod surfaces diagnostic stderr detail and clears pending guard
+FAIL_INSMOD="$WORK/fail_insmod.sh"
+cat > "$FAIL_INSMOD" <<'EOF'
+#!/usr/bin/env bash
+echo "insmod: init_module failed: No such device" >&2
+exit 1
+EOF
+chmod +x "$FAIL_INSMOD"
+rm -rf "$SYS/module"
+out="$(PATH="$MOCKBIN:$PATH" ZEROFLASH_STATE_DIR="$STATE" ZEROFLASH_SYSFS_ROOT="$SYS" \
+  ZEROFLASH_DRIVER_PATH="$DRV_PATH" ZEROFLASH_FAKE_UNAME="6.1.118-android14-11-o-g16ddc6ff732a" \
+  ZEROFLASH_FAKE_INSMOD="$FAIL_INSMOD" ZEROFLASH_SKIP_ROOT_CHECK=1 ZEROFLASH_SKIP_BOOT_SLEEP=1 \
+  sh "$MOD/bin/zeroflash_control.sh" set 55 0 0 0 || true)"
+assert_contains "$out" "state=error" "failing insmod returns error state"
+assert_contains "$out" "insmod: init_module failed: No such device" "failing insmod surfaces diagnostic reason"
+[ ! -e "$STATE/zeroflash.pending" ] || fail "pending marker must be cleared after failed insmod"
+
+# 12. Restore cleans config & fuse
 out="$(run_zf restore)"
 assert_contains "$out" "result=restored" "restore ok"
 [ ! -e "$STATE/zeroflash.conf" ] || fail "restore should remove conf"
 
-echo "PASS: zeroflash-runtime.sh (all 11 multi-firmware scenarios)"
+echo "PASS: zeroflash-runtime.sh (all 12 multi-firmware scenarios)"

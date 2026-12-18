@@ -149,7 +149,7 @@ int cpa_dis_off    = 0x310;
 int cpa_def_off    = 0x318;
 int cpa_rdy_off    = 0x320;
 int cpa_sup_off    = 0x328;
-int cpa_xdef_off   = 0;     /* 0x2b0 on 15_600 (u64 default protocol mirror), 0 otherwise */
+int cpa_xdef_off   = 0;     /* deprecated no-op (kept for CLI compatibility; 0x2b0 on 15_600 is not_ready_protocol_type) */
 int cpa_prio_off   = 0x32c;
 int cpa_stride     = 16;    /* 12 on ColorOS 15, 16 on ColorOS 16/17 */
 int cpa_lock_off   = 0x3c0;
@@ -241,7 +241,6 @@ static u32 g_oplus_norm_hw;
 /* Saved stock CPA snapshot for exact zero-reboot restore to profile=0 */
 static u32 g_orig_sup;
 static u32 g_orig_def;
-static u64 g_orig_xdef;
 static struct cpa_prio_entry g_orig_table[CHG_PROTOCOL_MAX];
 
 /* hlist (16), list (16), nmissed (8), addr (8), symbol_name (8), then tail */
@@ -562,13 +561,14 @@ static int apply_boost_state(int want_boost, int current_profile)
 	if (g_high_curr_ptr) {
 		if (effective == 2) {
 			/* Struct order verified across all 21 PJX110 firmwares (C.20-C.39, F.12-F.18, 17.0.1.200):
-			 * [0]=41C, [1]=42C, [2]=43C, [3]=40C_rec, [4]=41C_rec, [5]=42C_rec */
+			 * oplus_pps_probe stores DT [0..5] into [+0x00,+0x04,+0x08,+0x14,+0x10,+0x0c]:
+			 * [0]=41C, [1]=42C, [2]=43C, [3]=42C_rec, [4]=41C_rec, [5]=40C_rec */
 			g_high_curr_ptr[0] = 4500U;
 			g_high_curr_ptr[1] = 4000U;
 			g_high_curr_ptr[2] = 3000U;
-			g_high_curr_ptr[3] = 4500U;
+			g_high_curr_ptr[3] = 3500U;
 			g_high_curr_ptr[4] = 4000U;
-			g_high_curr_ptr[5] = 3500U;
+			g_high_curr_ptr[5] = 4500U;
 		} else {
 			g_high_curr_ptr[0] = 3000U;
 			g_high_curr_ptr[1] = 3000U;
@@ -636,8 +636,6 @@ static int apply_runtime_profile(int target, int use_pps_first, int with_votable
 			cpa_write_slot(cpa_data, i, &g_orig_table[i]);
 		*(volatile u32 *)(cpa_data + cpa_sup_off) = g_orig_sup;
 		*(volatile u32 *)(cpa_data + cpa_def_off) = g_orig_def;
-		if (cpa_xdef_off > 0)
-			*(volatile u64 *)(cpa_data + cpa_xdef_off) = g_orig_xdef;
 	} else {
 		s32 mw = target * 1000;
 		struct cpa_prio_entry pps_entry;
@@ -671,8 +669,6 @@ static int apply_runtime_profile(int target, int use_pps_first, int with_votable
 			cpa_write_slot(cpa_data, i, &out_tbl[i]);
 		*(volatile u32 *)(cpa_data + cpa_sup_off) = g_orig_sup | (1U << CHG_PROTOCOL_PPS);
 		*(volatile u32 *)(cpa_data + cpa_def_off) = g_orig_def | (1U << CHG_PROTOCOL_PPS);
-		if (cpa_xdef_off > 0)
-			*(volatile u64 *)(cpa_data + cpa_xdef_off) = g_orig_xdef | (1ULL << CHG_PROTOCOL_PPS);
 	}
 	dump_cpa_state(target == 0 ? "stock" : (target == 55 ? "pps55" : "pps33"), cpa_data);
 	mutex_unlock(cpa_data + cpa_lock_off);
@@ -792,8 +788,6 @@ int pjx110_pps_first_set(const char *val, const struct kernel_param *kp)
 		parsed = 0;
 	else if (*val == '1')
 		parsed = 1;
-	else if (*val == '2')
-		parsed = 2;
 	else
 		return -EINVAL;
 	++val;
@@ -839,8 +833,6 @@ int pjx110_boost_set(const char *val, const struct kernel_param *kp)
 		parsed = 0;
 	else if (*val == '1')
 		parsed = 1;
-	else if (*val == '2')
-		parsed = 2;
 	else
 		return -EINVAL;
 	++val;
@@ -1068,31 +1060,43 @@ static int collect_preflight(const struct runtime_syms *s)
 			node_battery = n;
 		else if (i == 2) {
 			node_cp = n;
-			if (!read_u32(n, "phandle", &value))
+			if (!read_u32(n, "phandle", &value)) {
+				_printk(KERN_ERR "PJX110_PPS_RUNTIME: missing cp_ic phandle\n");
 				return 0;
+			}
 			cp_phandle = (int)value;
 		} else if (i == 3) {
-			if (!read_u32(n, "phandle", &value))
+			if (!read_u32(n, "phandle", &value)) {
+				_printk(KERN_ERR "PJX110_PPS_RUNTIME: missing dpdm_switch phandle\n");
 				return 0;
+			}
 			dpdm_phandle = (int)value;
 		} else if (i == 4) {
 			node_cpa = n;
 		}
 	}
 
-	if (!cp_phandle || !dpdm_phandle || cp_phandle == dpdm_phandle)
+	if (!cp_phandle || !dpdm_phandle || cp_phandle == dpdm_phandle) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: invalid phandles cp=%d dpdm=%d\n", cp_phandle, dpdm_phandle);
 		return 0;
+	}
 
 	g_soc_pdev = (u8 *)guarded_of_find_device_by_node(s->of_find_dev, node_soc);
-	if (!g_soc_pdev)
+	if (!g_soc_pdev) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: of_find_device_by_node(/soc) failed\n");
 		return 0;
+	}
 	g_soc_dev = (struct device *)(g_soc_pdev + PDEV_DEV_OFF);
-	if (*(struct device_node **)((u8 *)g_soc_dev + DEV_OF_NODE_OFF) != node_soc)
+	if (*(struct device_node **)((u8 *)g_soc_dev + DEV_OF_NODE_OFF) != node_soc) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: soc dev->of_node mismatch\n");
 		return 0;
+	}
 
 	g_bat_pdev = (u8 *)guarded_of_find_device_by_node(s->of_find_dev, node_battery);
-	if (!g_bat_pdev)
+	if (!g_bat_pdev) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: of_find_device_by_node(battery_charger) failed\n");
 		return 0;
+	}
 	g_bat_dev = (struct device *)(g_bat_pdev + PDEV_DEV_OFF);
 	bcdev_pdev = *(void **)(g_bat_pdev + PDEV_DRVDATA_OFF);
 	bcdev_global = *(void * volatile *)s->g_bcdev_ptr;
@@ -1107,8 +1111,10 @@ static int collect_preflight(const struct runtime_syms *s)
 	bcdev_verified = 1;
 
 	g_vc_pdev = (u8 *)guarded_of_find_device_by_node(s->of_find_dev, node_cp);
-	if (!g_vc_pdev)
+	if (!g_vc_pdev) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: of_find_device_by_node(ufcs_virtual_cp) failed\n");
 		return 0;
+	}
 	g_vc_dev = (struct device *)(g_vc_pdev + PDEV_DEV_OFF);
 	g_vc_ic = *(u8 **)(g_vc_pdev + PDEV_DRVDATA_OFF);
 	if (!g_vc_ic ||
@@ -1122,6 +1128,8 @@ static int collect_preflight(const struct runtime_syms *s)
 	child_list = *(u8 * volatile *)(g_vc_ic + VC_CHILD_LIST_OFF);
 	if (child_num != 1 || !child_list) {
 		vc_unlock();
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: virtual_cp child_num=%d list=%px invalid\n",
+			child_num, child_list);
 		return 0;
 	}
 	vc_max_curr_before = (int)*(volatile u32 *)(child_list + VC_CHILD_MAX_CURR_OFF);
@@ -1134,13 +1142,17 @@ static int collect_preflight(const struct runtime_syms *s)
 	}
 
 	cpa_topic = guarded_mms_get(s->mms_get_by_name, "cpa");
-	if (!cpa_topic)
+	if (!cpa_topic) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: oplus_mms_get_by_name(cpa) failed\n");
 		return 0;
+	}
 	cpa_data = (u8 *)guarded_mms_drvdata(s->mms_get_drvdata, cpa_topic);
 	cpa_pdev = (u8 *)guarded_of_find_device_by_node(s->of_find_dev, node_cpa);
 	if (!cpa_data || !cpa_pdev ||
 	    *(void **)(cpa_pdev + PDEV_DRVDATA_OFF) != (void *)cpa_data ||
 	    *(void **)(cpa_data + CPA_DEV_OFF) != (void *)(cpa_pdev + PDEV_DEV_OFF)) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: cpa cross-check failed (data=%px pdev=%px)\n",
+			cpa_data, cpa_pdev);
 		if (cpa_pdev)
 			put_device((struct device *)(cpa_pdev + PDEV_DEV_OFF));
 		return 0;
@@ -1170,11 +1182,9 @@ static int collect_preflight(const struct runtime_syms *s)
 	if (cpa_default_before == 0x1b &&
 	    cpa_supported_before == 0x3b &&
 	    slots[5].type == CHG_PROTOCOL_INVALID &&
-	    slot_mask == 0x3bU &&
-	    (cpa_xdef_off == 0 || *(volatile u64 *)(cpa_data + cpa_xdef_off) == 0x1bULL)) {
+	    slot_mask == 0x3bU) {
 		g_orig_sup = (u32)cpa_supported_before;
 		g_orig_def = (u32)cpa_default_before;
-		g_orig_xdef = (cpa_xdef_off > 0) ? *(volatile u64 *)(cpa_data + cpa_xdef_off) : 0ULL;
 		for (i = 0; i < CHG_PROTOCOL_MAX; ++i)
 			g_orig_table[i] = slots[i];
 		cpa_ok = 1;
@@ -1235,8 +1245,10 @@ static int prepare_detached_tree(const struct runtime_syms *s)
 
 	tree_allocation = guarded_unflatten(s->unflatten,
 					    (const unsigned long *)fdt_work_buf, &tree_root);
-	if (!tree_allocation || !tree_root)
+	if (!tree_allocation || !tree_root) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: of_fdt_unflatten_tree failed\n");
 		return 0;
+	}
 
 	soc_clone = child(tree_root, "soc");
 	glink = child(soc_clone, "qcom,pmic_glink");
@@ -1245,30 +1257,30 @@ static int prepare_detached_tree(const struct runtime_syms *s)
 	node_virtual_pps = child(soc_clone, "oplus,virtual_pps");
 	node_pps_charge = child(soc_clone, "oplus,pps_charge");
 
-	if (!node_adsp || !node_virtual_pps || !node_pps_charge)
+	if (!node_adsp || !node_virtual_pps || !node_pps_charge) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: unflattened tree missing PPS child nodes\n");
 		return 0;
+	}
 
 	adsp_hdr = (struct node_prefix *)node_adsp;
 	vpps_hdr = (struct node_prefix *)node_virtual_pps;
 
 	if (!str_eq(adsp_hdr->name, "oplus,adsp_pps") ||
 	    adsp_hdr->phandle != new_adsp_ph ||
-	    vpps_hdr->phandle != new_vpps_ph)
+	    vpps_hdr->phandle != new_vpps_ph) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: unflattened node header/phandle mismatch\n");
 		return 0;
-	if (!read_u32(node_adsp, "phandle", &value) || value != new_adsp_ph)
+	}
+	if (!read_u32(node_adsp, "phandle", &value) || value != new_adsp_ph ||
+	    !read_u32(node_virtual_pps, "phandle", &value) || value != new_vpps_ph ||
+	    !read_u32(node_virtual_pps, "oplus,pps_ic", &value) || value != new_adsp_ph ||
+	    !read_u32(node_pps_charge, "oplus,pps_ic", &value) || value != new_vpps_ph ||
+	    !read_u32(node_pps_charge, "oplus,cp_ic", &value) || value != (u32)cp_phandle ||
+	    !read_u32(node_pps_charge, "oplus,dpdm_switch_ic", &value) || value != (u32)dpdm_phandle ||
+	    !read_u32(node_pps_charge, "oplus,curr_max_ma", &value) || value != 5000U) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: unflattened DT property verification failed\n");
 		return 0;
-	if (!read_u32(node_virtual_pps, "phandle", &value) || value != new_vpps_ph)
-		return 0;
-	if (!read_u32(node_virtual_pps, "oplus,pps_ic", &value) || value != new_adsp_ph)
-		return 0;
-	if (!read_u32(node_pps_charge, "oplus,pps_ic", &value) || value != new_vpps_ph)
-		return 0;
-	if (!read_u32(node_pps_charge, "oplus,cp_ic", &value) || value != (u32)cp_phandle)
-		return 0;
-	if (!read_u32(node_pps_charge, "oplus,dpdm_switch_ic", &value) || value != (u32)dpdm_phandle)
-		return 0;
-	if (!read_u32(node_pps_charge, "oplus,curr_max_ma", &value) || value != 5000U)
-		return 0;
+	}
 
 	((struct node_prefix *)battery_clone)->child = NULL;
 	((struct node_prefix *)soc_clone)->child = glink;
@@ -1319,13 +1331,17 @@ static int register_adsp(const struct runtime_syms *s)
 	cfg.of_node = node_adsp;
 
 	adsp_ic = guarded_ic_register(s->ic_register, g_bat_dev, &cfg);
-	if (!adsp_ic)
+	if (!adsp_ic) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: devm_oplus_chg_ic_register(adsp_pps) failed\n");
 		return 0;
+	}
 	adsp_registered = 1;
 
 	rc = guarded_native_init(s->native_init, adsp_ic);
-	if (rc)
+	if (rc) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: oplus_chg_adsp_pps_init failed rc=%d\n", rc);
 		return 0;
+	}
 	adsp_initialized = 1;
 	return 1;
 }
@@ -1423,6 +1439,8 @@ int init_module(void)
 	    (pps_first != 0 && pps_first != 1) ||
 	    (boost != 0 && boost != 1 && boost != 2) ||
 	    !validate_offset_params()) {
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: invalid module params (act=%d prof=%d first=%d boost=%d)\n",
+			activate, profile, pps_first, boost);
 		failure_code = 1;
 		status = -1;
 		return -EINVAL;

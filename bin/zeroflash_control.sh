@@ -10,8 +10,8 @@ PPS_STATE_READ_ONLY=1
 # mutual-exclusion, and boot-guard auto-fuse protections.
 
 ZF_EXPECTED_KERNEL_GLOB="6.1.*-android14-11*"
-ZF_EXPECTED_KO_SHA="43e1b45a68880a3c497c654a144e4452890535948fa3a6a0aff972fdd21648b2"
-ZF_EXPECTED_PROFILES_SHA="98bb3ad6011ac47984cff00027386d9995df85f71843fb656f7b27774ed87ed0"
+ZF_EXPECTED_KO_SHA="2447c75681799a5090c6408a65a41b07d37e56f7fbd026889d58c1197eb86f3e"
+ZF_EXPECTED_PROFILES_SHA="7b04bf659ffe910a3d0ce5861fef40c3a17e162902d84f53614acfa4c33823de"
 
 zf_paths() {
   ZF_STATE="${ZEROFLASH_STATE_DIR:-$STATE_DIR}"
@@ -300,6 +300,12 @@ zf_run_insmod() {
   fi
 }
 
+zf_last_kernel_error() {
+  [ -z "${ZEROFLASH_FAKE_INSMOD:-}" ] || return 0
+  command -v dmesg >/dev/null 2>&1 || return 0
+  dmesg 2>/dev/null | grep 'PJX110_PPS_RUNTIME:' | grep -E 'failed|mismatch|unplug|missing|invalid|expected|partial|not found' | tail -n 1 | sed 's/.*PJX110_PPS_RUNTIME:[[:space:]]*//' | tr '\r\n' '  ' | cut -c 1-160
+}
+
 zf_apply_loaded() {
   _target="$1"; _first="$2"; _boost="${3:-0}"
   # Apply profile first (enforces idle check in kernel; returns EBUSY if fast-charging).
@@ -317,7 +323,12 @@ zf_apply_loaded() {
   if [ -r "$ZF_MOD_PARAMS/active_boost" ]; then
     _read_b="$(zf_read_param active_boost)"
     _expect_b=0
-    [ "$_target" != 0 ] && _expect_b="$_boost"
+    if [ "$_target" != 0 ]; then
+      _expect_b="$_boost"
+      if [ "$_expect_b" = 2 ] && [ "$(zf_read_param turbo_ready 2>/dev/null || echo 1)" = 0 ]; then
+        _expect_b=1
+      fi
+    fi
     [ "$_read_b" = "$_expect_b" ] || return 1
   fi
   return 0
@@ -431,10 +442,17 @@ zf_mutate() (
       # Set pending guard before insmod so an unexpected crash trips boot-guard next boot.
       (umask 077; printf 'profile=%s\nboost=%s\n' "$target" "$boost" > "$ZF_PENDING") || { zf_error '无法写入熔断保护标记'; return 1; }
       sync
-      if ! zf_run_insmod "$target" "$pps_first" "$boost"; then
+      if ! _insmod_out="$(zf_run_insmod "$target" "$pps_first" "$boost" 2>&1)"; then
         rm -f "$ZF_PENDING"
         sync
-        zf_error '内核模块加载失败（可能正在快充或状态异常），请拔线后重试'
+        _kerr="$(zf_last_kernel_error)"
+        _ierr="$(printf '%s' "$_insmod_out" | tr '\r\n' '  ' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | cut -c 1-140)"
+        _detail="${_kerr:-$_ierr}"
+        if [ -n "$_detail" ]; then
+          zf_error "内核模块加载失败（${_detail}），请拔线后重试"
+        else
+          zf_error '内核模块加载失败（可能正在快充或状态异常），请拔线后重试'
+        fi
         return 1
       fi
       if [ "$action" = boot ] && [ -z "${ZEROFLASH_SKIP_BOOT_SLEEP:-}" ]; then
@@ -445,7 +463,13 @@ zf_mutate() (
       if [ "$_st" != 2 ] || [ "$_pf" != "$target" ]; then
         rm -f "$ZF_PENDING"
         sync
-        zf_error "模块加载状态异常（status=${_st:-?} profile=${_pf:-?}），建议重启恢复原厂"
+        _fc="$(zf_read_param failure_code 2>/dev/null || echo '')"
+        _kerr="$(zf_last_kernel_error)"
+        if [ -n "$_kerr" ]; then
+          zf_error "模块加载状态异常（status=${_st:-?} fc=${_fc:-?} profile=${_pf:-?}：${_kerr}），建议重启恢复原厂"
+        else
+          zf_error "模块加载状态异常（status=${_st:-?} fc=${_fc:-?} profile=${_pf:-?}），建议重启恢复原厂"
+        fi
         return 1
       fi
       rm -f "$ZF_PENDING"

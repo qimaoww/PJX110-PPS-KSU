@@ -76,7 +76,7 @@ test('all 21 zeroflash struct offsets satisfy in-kernel validation bounds', () =
     assert.equal(r.cpaDef, r.cpaCurr + 16, `${r.family}: cpaDef`);
     assert.equal(r.cpaRdy, r.cpaCurr + 24, `${r.family}: cpaRdy`);
     assert.equal(r.cpaSup, r.cpaCurr + 32, `${r.family}: cpaSup`);
-    assert.ok(r.cpaXdef === 0 || (r.cpaXdef >= 0x200 && r.cpaXdef <= 0x600 && r.cpaXdef % 8 === 0), `${r.family}: xdef`);
+    assert.equal(r.cpaXdef, 0, `${r.family}: cpaXdef must be 0 (not_ready_protocol_type must never be checked or mutated)`);
     assert.ok(r.cpaPrio >= r.cpaSup + 4 && r.cpaPrio <= 0x800 && r.cpaPrio % 4 === 0, `${r.family}: prio`);
     assert.ok(r.cpaLock >= r.cpaPrio + 6 * r.cpaStride && r.cpaLock <= 0x900 && r.cpaLock % 8 === 0, `${r.family}: lock`);
     assert.ok(r.vcLock === 0 || (r.vcLock >= 0x40 && r.vcLock <= 0x200 && r.vcLock % 8 === 0), `${r.family}: vcLock`);
