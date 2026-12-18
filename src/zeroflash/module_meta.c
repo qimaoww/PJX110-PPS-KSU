@@ -119,6 +119,8 @@ PARAM_RO(active_boost);
 PARAM_RO(pps_chip_verified);
 PARAM_RO(pps_full_vbat_now);
 PARAM_RO(led_filter_registered);
+PARAM_RO(turbo_ready);
+PARAM_RO(high_curr_verified);
 PARAM_RO(status);
 PARAM_RO(failure_code);
 PARAM_RO(module_pinned);
@@ -161,7 +163,7 @@ INFO(depends, "depends=");
 INFO(parm1, "parm=activate:0=read-only preflight, 1=activate zero-flash hot-switch runtime");
 INFO(parm2, "parm=profile:0=stock, 33=33W PPS, 55=55W PPS (writable live hot-switch)");
 INFO(parm3, "parm=pps_first:0=UFCS/VOOC->PPS->PD, 1=PPS->UFCS/VOOC->PD (writable live hot-switch)");
-INFO(parm4, "parm=boost:0=stock curve+cool_down, 1=bright-screen+mid/late PPS boost (writable live hot-switch)");
+INFO(parm4, "parm=boost:0=stock, 1=balanced silicon_1 boost, 2=turbo max-speed (writable live hot-switch)");
 
 __asm__(".pushsection .plt,\"ax\",@progbits\n.balign 16\n.byte 0\n.popsection\n"
 	".pushsection .init.plt,\"ax\",@progbits\n.balign 16\n.byte 0\n.popsection\n"

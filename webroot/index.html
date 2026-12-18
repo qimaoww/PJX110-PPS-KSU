@@ -71,10 +71,17 @@
       <button class="profile" id="zfPps33Btn" disabled><span class="name">33W</span><span class="meta">11 V / 3 A</span></button>
       <button class="profile" id="zfPps55Btn" disabled><span class="name">55W</span><span class="meta">11 V / 5 A</span></button>
     </div>
-    <label class="row boost-row" id="zfBoostBox" for="zfBoost">
-      <span class="boost-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.6 3.5-2.5 5.4-2.5 8.5a3.5 3.5 0 0 0 7 0c0-1.6-.7-3-1.6-4.2 2.4 1.3 4.1 3.9 4.1 6.8a7 7 0 1 1-14 0c0-4.2 3.3-7.4 7-11.1Z"/></svg>充电加速</span>
-      <input class="switch-input boost-switch" id="zfBoost" type="checkbox" role="switch" aria-describedby="zfHint" disabled>
-    </label>
+    <div class="boost-group" id="zfBoostBox">
+      <div class="row boost-head">
+        <span class="boost-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.6 3.5-2.5 5.4-2.5 8.5a3.5 3.5 0 0 0 7 0c0-1.6-.7-3-1.6-4.2 2.4 1.3 4.1 3.9 4.1 6.8a7 7 0 1 1-14 0c0-4.2 3.3-7.4 7-11.1Z"/></svg>充电加速</span>
+        <span class="chip" id="zfBoostBadge">关闭</span>
+      </div>
+      <div class="boost-modes" role="group" aria-label="充电加速模式" aria-describedby="zfHint">
+        <button class="boost-mode" id="zfBoostOffBtn" type="button" disabled>关闭</button>
+        <button class="boost-mode" id="zfBoostBalBtn" type="button" disabled>均衡加速</button>
+        <button class="boost-mode" id="zfBoostTurboBtn" type="button" disabled>极速</button>
+      </div>
+    </div>
     <div class="zf-switches">
       <label class="row switch-row" for="zfBootApply"><span>开机自动应用</span><input class="switch-input" id="zfBootApply" type="checkbox" role="switch" aria-describedby="zfHint" disabled></label>
       <label class="row switch-row" for="zfPpsFirst"><span>PPS 优先于 UFCS</span><input class="switch-input" id="zfPpsFirst" type="checkbox" role="switch" aria-describedby="zfHint" disabled></label>
@@ -181,7 +188,7 @@ sh /data/adb/PJX110_PPS_KSU/rescue/restore_stock.sh restore last</pre>
   <form method="dialog" class="dialog-inner">
     <h2 id="zfHelpTitle">动态模式与充电加速</h2>
     <p>动态模式在内存中动态启用 PPS，完全不刷写任何分区，支持 原厂 / 33W / 55W 免重启热切换（需拔线空闲时切换），重启即还原原厂状态。</p>
-    <p>开启「充电加速」后：亮屏使用 App 时同时解除系统 COOL_DOWN 温控降流与驱动 LED_ON_VOTER 亮屏 -500 mA 限流，并启用平滑 11 阶 CC-CV 高功率 PPS 曲线（至 4.53V 后按 5A→4.5A→4A→3.5A→3A→2.5A→2A→1.6A→1.3A→1A→0.8A 逐级平滑递减至 4.54V 截止，同时对齐低电流满充阈值，消除原厂 5A 掉崖与 90% 过早退出 PPS 导致的超长涓流）；41°C+ 电池高温降流、接口过温与过流保护均完整保留。</p>
+    <p>「充电加速」提供三档免重启热切（均保留 44°C+ 高温、接口过温、过流与 4.585V 硬件满充兜底）：<br>· <strong>关闭</strong>：100% 原厂第三方曲线（4.46V/4.47V）与原厂温控；<br>· <strong>均衡加速</strong>：解除亮屏 COOL_DOWN 与 LED_ON_VOTER（-500 mA），启用对齐冰川电池（silicon_1）的 12 阶平滑曲线（4.565V/4.560V，末段电压安全收尾至 4.555V/4.550V），保留 FCL 保护与 41°C 原厂温控；<br>· <strong>极速</strong>：在均衡加速基础上进一步拦截 FCL 提前 60 mV 限流、采用更密集的 12 阶满血曲线（4.570V/4.565V 退出，显著缩短末段 2.8W FFC 拖尾）并将 41–43°C 高温档平滑调整为 4.5A/4A/3A。</p>
     <p>勾选「开机自动应用」后，系统自带开机熔断保护：若某次加载未正常完成，下次开机自动熔断跳过，确保不会循环重启。</p>
     <p>支持一加 Ace 3 Pro 全部 21 个 ColorOS 15 / 16 / 17 固件版本（16.0.2.400 已实机验证，其余 20 个版本已按驱动 SHA256 逐一静态校验并匹配结构偏移，不匹配时自动拒绝加载）；若已刷写 DTBO 模式，请先恢复原厂 DTBO 并重启。</p>
     <button autofocus>知道了</button>

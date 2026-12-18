@@ -10,7 +10,7 @@ PPS_STATE_READ_ONLY=1
 # mutual-exclusion, and boot-guard auto-fuse protections.
 
 ZF_EXPECTED_KERNEL_GLOB="6.1.*-android14-11*"
-ZF_EXPECTED_KO_SHA="0441d37f909b70d9413ea49198af26a816f5405ddf71b030810b63ac34b64dee"
+ZF_EXPECTED_KO_SHA="43e1b45a68880a3c497c654a144e4452890535948fa3a6a0aff972fdd21648b2"
 ZF_EXPECTED_PROFILES_SHA="98bb3ad6011ac47984cff00027386d9995df85f71843fb656f7b27774ed87ed0"
 
 zf_paths() {
@@ -128,13 +128,13 @@ zf_config_read() {
     $1=="profile" && $2 !~ /^(0|33|55)$/ {bad=1}
     $1=="boot_apply" && $2 !~ /^[01]$/ {bad=1}
     $1=="pps_first" && $2 !~ /^[01]$/ {bad=1}
-    $1=="boost" && $2 !~ /^[01]$/ {bad=1}
+    $1=="boost" && $2 !~ /^[012]$/ {bad=1}
     END {if(bad || seen["format"]!=1 || seen["profile"]!=1 || seen["boot_apply"]!=1 || seen["pps_first"]!=1) exit 1}' "$ZF_CONFIG" || return 1
   ZF_CFG_PROFILE="$(manifest_value "$ZF_CONFIG" profile)"
   ZF_CFG_BOOT_APPLY="$(manifest_value "$ZF_CONFIG" boot_apply)"
   ZF_CFG_PPS_FIRST="$(manifest_value "$ZF_CONFIG" pps_first)"
   ZF_CFG_BOOST="$(manifest_value "$ZF_CONFIG" boost 2>/dev/null || echo 0)"
-  case "$ZF_CFG_BOOST" in 0|1) ;; *) ZF_CFG_BOOST=0 ;; esac
+  case "$ZF_CFG_BOOST" in 0|1|2) ;; *) ZF_CFG_BOOST=0 ;; esac
   [ "$ZF_CFG_PROFILE" != 0 ] || [ "$ZF_CFG_BOOT_APPLY" = 0 ]
 }
 
@@ -179,7 +179,7 @@ zf_check_env() {
     ZF_VC_CURR="$(zf_read_param vc_max_curr_after 2>/dev/null || echo '')"
     case "$ZF_ACTIVE_PROFILE" in 0|33|55) ;; *) ZF_ACTIVE_PROFILE=0 ;; esac
     case "$ZF_ACTIVE_PPS_FIRST" in 0|1) ;; *) ZF_ACTIVE_PPS_FIRST=0 ;; esac
-    case "$ZF_ACTIVE_BOOST" in 0|1) ;; *) ZF_ACTIVE_BOOST=0 ;; esac
+    case "$ZF_ACTIVE_BOOST" in 0|1|2) ;; *) ZF_ACTIVE_BOOST=0 ;; esac
   fi
 
   if [ "$ZF_LOADED" = 0 ] && zf_dtbo_has_pps; then
@@ -317,7 +317,7 @@ zf_apply_loaded() {
   if [ -r "$ZF_MOD_PARAMS/active_boost" ]; then
     _read_b="$(zf_read_param active_boost)"
     _expect_b=0
-    [ "$_target" != 0 ] && [ "$_boost" = 1 ] && _expect_b=1
+    [ "$_target" != 0 ] && _expect_b="$_boost"
     [ "$_read_b" = "$_expect_b" ] || return 1
   fi
   return 0
@@ -334,9 +334,11 @@ zf_mutate() (
   case "$action" in
     set)
       case "$target:$boot_apply:$pps_first:$boost" in
-        0:0:0:0|0:0:1:0|0:0:0:1|0:0:1:1|\
-        33:0:0:0|33:0:0:1|33:0:1:0|33:0:1:1|33:1:0:0|33:1:0:1|33:1:1:0|33:1:1:1|\
-        55:0:0:0|55:0:0:1|55:0:1:0|55:0:1:1|55:1:0:0|55:1:0:1|55:1:1:0|55:1:1:1) ;;
+        0:0:0:0|0:0:1:0|0:0:0:1|0:0:1:1|0:0:0:2|0:0:1:2|\
+        33:0:0:0|33:0:0:1|33:0:0:2|33:0:1:0|33:0:1:1|33:0:1:2|\
+        33:1:0:0|33:1:0:1|33:1:0:2|33:1:1:0|33:1:1:1|33:1:1:2|\
+        55:0:0:0|55:0:0:1|55:0:0:2|55:0:1:0|55:0:1:1|55:0:1:2|\
+        55:1:0:0|55:1:0:1|55:1:0:2|55:1:1:0|55:1:1:1|55:1:1:2) ;;
         *) zf_error '无效的动态模式参数'; return 1 ;;
       esac
       [ "$target" != 0 ] || boost=0
@@ -471,11 +473,11 @@ zf_main() {
       elif [ "$#" = 5 ]; then
         zf_mutate set "$2" "$3" "$4" "$5"
       else
-        zf_error 'usage: zeroflash_control.sh set <0|33|55> <0|1> [0|1] [0|1]'
+        zf_error 'usage: zeroflash_control.sh set <0|33|55> <0|1> [0|1] [0|1|2]'
       fi
       ;;
     boot|restore|clear_fuse) [ "$#" = 1 ] && zf_mutate "$1" ;;
-    *) zf_error 'usage: zeroflash_control.sh status|set <0|33|55> <0|1> [0|1] [0|1]|boot|restore|clear_fuse' ;;
+    *) zf_error 'usage: zeroflash_control.sh status|set <0|33|55> <0|1> [0|1] [0|1|2]|boot|restore|clear_fuse' ;;
   esac
 }
 zf_main "$@"

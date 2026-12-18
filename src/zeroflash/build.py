@@ -86,7 +86,7 @@ def fmt_array(name: str, raw: bytes) -> str:
 
 def main():
     raw55 = PAYLOAD55.read_bytes()
-    assert 10368 <= len(raw55) <= 16384 and len(raw55) % 8 == 0, "pps55 payload size mismatch"
+    assert 10368 <= len(raw55) <= 24576 and len(raw55) % 8 == 0, "pps55 payload size mismatch"
 
     ph_map = locate_fdt_phandle_offsets(raw55)
     off_adsp_ph, val_adsp_ph = ph_map[("/soc/qcom,pmic_glink/qcom,battery_charger/oplus,adsp_pps", "phandle")]

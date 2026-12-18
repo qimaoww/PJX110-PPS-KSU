@@ -141,7 +141,7 @@ extern char __this_module;
 int activate = 0;
 int profile = 33;          /* writable hot-switch: 0 (stock), 33 (33W), 55 (55W) */
 int pps_first = 0;         /* 0=UFCS/VOOC->PPS->PD, 1=PPS->UFCS/VOOC->PD */
-int boost = 0;             /* writable hot-switch: 0=stock curve+cool_down, 1=bright-screen+mid/late boost */
+int boost = 0;             /* writable hot-switch: 0=stock, 1=balanced silicon_1 boost, 2=turbo max-speed */
 
 /* Module parameters: verified per-firmware struct offsets (defaults: PJX110_16.0.2.400) */
 int cpa_curr_off   = 0x308;
@@ -184,10 +184,12 @@ int dpdm_phandle = 0;
 int adsp_phandle = 0;
 int vpps_phandle = 0;
 int active_profile = 0;    /* 0, 33, or 55 currently applied in RAM */
-int active_boost = 0;      /* 0 or 1 currently applied in RAM */
+int active_boost = 0;      /* 0, 1 (balanced), or 2 (turbo) currently applied in RAM */
 int pps_chip_verified = 0;
 int pps_full_vbat_now = 0;
 int led_filter_registered = 0;
+int turbo_ready = 0;
+int high_curr_verified = 0;
 
 /* Writable persistent FDT buffer (of_fdt_unflatten_tree points property values into it) */
 static unsigned char fdt_work_buf[sizeof(pps55_fdt_payload)] __attribute__((aligned(8)));
@@ -220,12 +222,15 @@ static void *g_fn_mms_get_drvdata;
 static void *g_fn_find_votable;
 static void *g_fn_vote;
 static void *g_fn_votable_add_check_func;
+static void *g_fn_strategy_alloc_by_node;
 static void *g_pps_curr_votable;
 static void *g_pps_disable_votable;
 static void *g_cool_down_votable;
 static u8 *g_pps_chip;
 static void *g_orig_oplus_strategy;
 static void *g_orig_third_strategy;
+static void *g_turbo_strategy;
+static volatile u32 *g_high_curr_ptr;
 static u32 g_orig_third_cool_sw;
 static u32 g_orig_third_norm_sw;
 static u32 g_orig_third_norm_hw;
@@ -312,6 +317,14 @@ static int guarded_votable_add_check_func(void *address, void *votable, void *ch
 {
 	typedef int (*add_chk_fn)(void *, void *);
 	return ((add_chk_fn)address)(votable, check_fn);
+}
+
+__attribute__((no_sanitize("kcfi"), noinline))
+static void *guarded_strategy_alloc_by_node(void *address, const char *name,
+					    struct device_node *node)
+{
+	typedef void *(*alloc_fn)(const char *, struct device_node *);
+	return ((alloc_fn)address)(name, node);
 }
 
 static void *lookup(void *lookup_address, const char *name)
@@ -422,8 +435,9 @@ static void dump_cpa_state(const char *tag, u8 *cpa)
 
 /*
  * Official OPLUS votable check_func callback registered on PPS_CURR.
- * When boost=1 is active, rejects ONLY the bright-screen -500mA LED_ON_VOTER
- * throttle while keeping all hardware thermal/current/FCL/step voters intact.
+ *  - boost=1 (balanced): rejects LED_ON_VOTER (-500 mA bright-screen throttle)
+ *  - boost=2 (turbo):    also rejects LIMIT_FCL_VOTER (premature -60/-20 mV pre-throttle)
+ * Hardware thermal (BATT_TEMP), BTB over-temp, IBAT over-current, and STEP_VOTER remain intact.
  * Unvoting (state == 0) is always permitted.
  */
 int pps_boost_curr_filter(struct votable *votable, void *data,
@@ -434,7 +448,11 @@ int pps_boost_curr_filter(struct votable *votable, void *data,
 	(void)data;
 	(void)val;
 	(void)step;
-	if (active_boost && state && str_eq(client_str, "LED_ON_VOTER"))
+	if (!state || active_boost <= 0)
+		return 0;
+	if (str_eq(client_str, "LED_ON_VOTER"))
+		return -EINVAL;
+	if (active_boost >= 2 && str_eq(client_str, "LIMIT_FCL_VOTER"))
 		return -EINVAL;
 	return 0;
 }
@@ -469,7 +487,7 @@ static int ensure_pps_chip_verified(void)
 	t_hw   = *(volatile u32 *)(chip + pps_fo_off + 24);
 
 	if (!oplus_strat || !third_strat || oplus_strat == third_strat ||
-	    o_cool != 4540U || o_norm != 4540U || o_hw != 4550U ||
+	    o_cool != 4570U || o_norm != 4575U || o_hw != 4585U ||
 	    t_cool != 4470U || t_norm != 4470U || t_hw != 4480U) {
 		_printk(KERN_ERR "PJX110_PPS_RUNTIME: oplus_pps fingerprint mismatch (o=%u/%u/%u t=%u/%u/%u)\n",
 			o_cool, o_norm, o_hw, t_cool, t_norm, t_hw);
@@ -486,19 +504,31 @@ static int ensure_pps_chip_verified(void)
 	g_orig_third_norm_sw = t_norm;
 	g_orig_third_norm_hw = t_hw;
 	pps_full_vbat_now = (int)t_norm;
+	if (pps_fo_off >= 0x530) {
+		volatile u32 *hc = (volatile u32 *)(chip + pps_fo_off - 0x30);
+		if (hc[0] == 3000U && hc[1] == 3000U && hc[2] == 2000U &&
+		    hc[3] == 3000U && hc[4] == 3000U && hc[5] == 3000U) {
+			g_high_curr_ptr = hc;
+			high_curr_verified = 1;
+		}
+	}
 	pps_chip_verified = 1;
 	return 1;
 }
 
 /*
- * Apply charging boost (0=stock third-party curve & stock Horae cool_down,
- * 1=align mid/late curve to high-power 4.53V/4.54V PPS step curve +
- * release Horae screen-on COOL_DOWN cap while preserving BATT_TEMP/IBAT/BTB/FCL).
+ * Apply charging boost:
+ *  0 = stock third-party curve (4460/4470/4480 mV) + stock Horae cool_down & voters
+ *  1 = balanced silicon_1 12-step curve (4565/4560 mV + OCV-safe tail) + COOL_DOWN & LED_ON release
+ *  2 = turbo max-speed silicon_1 curve (4565/4570 mV exit) + LIMIT_FCL filter + 55W 41-43C thermal table
  */
 static int apply_boost_state(int want_boost, int current_profile)
 {
-	int effective = (want_boost && current_profile != 0) ? 1 : 0;
+	int effective = (current_profile != 0 && (want_boost == 1 || want_boost == 2)) ? want_boost : 0;
 	s32 curr;
+
+	if (effective == 2 && !g_turbo_strategy)
+		effective = 1;
 
 	if (!cpa_data)
 		return -ENODEV;
@@ -514,8 +544,9 @@ static int apply_boost_state(int want_boost, int current_profile)
 		return -EBUSY;
 	}
 
-	if (effective) {
-		*(void * volatile *)(g_pps_chip + pps_ostrat_off + 8) = g_orig_oplus_strategy;
+	if (effective >= 1) {
+		*(void * volatile *)(g_pps_chip + pps_ostrat_off + 8) =
+			(effective == 2) ? g_turbo_strategy : g_orig_oplus_strategy;
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 16) = g_oplus_cool_sw;
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 20) = g_oplus_norm_sw;
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 24) = g_oplus_norm_hw;
@@ -527,6 +558,26 @@ static int apply_boost_state(int want_boost, int current_profile)
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 24) = g_orig_third_norm_hw;
 		pps_full_vbat_now = (int)g_orig_third_norm_sw;
 	}
+
+	if (g_high_curr_ptr) {
+		if (effective == 2) {
+			/* Struct order verified across all 21 PJX110 firmwares (C.20-C.39, F.12-F.18, 17.0.1.200):
+			 * [0]=41C, [1]=42C, [2]=43C, [3]=40C_rec, [4]=41C_rec, [5]=42C_rec */
+			g_high_curr_ptr[0] = 4500U;
+			g_high_curr_ptr[1] = 4000U;
+			g_high_curr_ptr[2] = 3000U;
+			g_high_curr_ptr[3] = 4500U;
+			g_high_curr_ptr[4] = 4000U;
+			g_high_curr_ptr[5] = 3500U;
+		} else {
+			g_high_curr_ptr[0] = 3000U;
+			g_high_curr_ptr[1] = 3000U;
+			g_high_curr_ptr[2] = 2000U;
+			g_high_curr_ptr[3] = 3000U;
+			g_high_curr_ptr[4] = 3000U;
+			g_high_curr_ptr[5] = 3000U;
+		}
+	}
 	mutex_unlock(cpa_data + cpa_lock_off);
 
 	active_boost = effective;
@@ -536,16 +587,18 @@ static int apply_boost_state(int want_boost, int current_profile)
 			g_cool_down_votable = guarded_find_votable(g_fn_find_votable, "COOL_DOWN");
 		if (g_cool_down_votable) {
 			guarded_vote(g_fn_vote, g_cool_down_votable, PPS_BOOST_VOTER_NAME,
-				     effective ? 1 : 0, 0, 0);
+				     effective > 0 ? 1 : 0, 0, 0);
 		}
 		if (!g_pps_curr_votable && g_fn_find_votable)
 			g_pps_curr_votable = guarded_find_votable(g_fn_find_votable, "PPS_CURR");
-		if (effective && g_pps_curr_votable)
+		if (effective >= 1 && g_pps_curr_votable)
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "LED_ON_VOTER", 0, 0, 0);
+		if (effective >= 2 && g_pps_curr_votable)
+			guarded_vote(g_fn_vote, g_pps_curr_votable, "LIMIT_FCL_VOTER", 0, 0, 0);
 	}
 
-	_printk(KERN_INFO "PJX110_PPS_RUNTIME: boost=%d (effective=%d, full_vbat=%d mV, led_filter=%d)\n",
-		want_boost, effective, pps_full_vbat_now, led_filter_registered);
+	_printk(KERN_INFO "PJX110_PPS_RUNTIME: boost=%d (effective=%d, full_vbat=%d mV, led_filter=%d, turbo=%d, hc=%d)\n",
+		want_boost, effective, pps_full_vbat_now, led_filter_registered, turbo_ready, high_curr_verified);
 	return 0;
 }
 
@@ -739,6 +792,8 @@ int pjx110_pps_first_set(const char *val, const struct kernel_param *kp)
 		parsed = 0;
 	else if (*val == '1')
 		parsed = 1;
+	else if (*val == '2')
+		parsed = 2;
 	else
 		return -EINVAL;
 	++val;
@@ -784,6 +839,8 @@ int pjx110_boost_set(const char *val, const struct kernel_param *kp)
 		parsed = 0;
 	else if (*val == '1')
 		parsed = 1;
+	else if (*val == '2')
+		parsed = 2;
 	else
 		return -EINVAL;
 	++val;
@@ -805,8 +862,9 @@ int pjx110_boost_set(const char *val, const struct kernel_param *kp)
 
 int pjx110_boost_get(char *buffer, const struct kernel_param *kp)
 {
+	int cur = g_active ? active_boost : boost;
 	(void)kp;
-	buffer[0] = boost ? '1' : '0';
+	buffer[0] = (cur == 2) ? '2' : ((cur == 1) ? '1' : '0');
 	buffer[1] = '\n';
 	buffer[2] = '\0';
 	return 2;
@@ -826,6 +884,7 @@ struct runtime_syms {
 	void *find_votable;
 	void *vote;
 	void *votable_add_check_func;
+	void *strategy_alloc_by_node;
 	void *param_set_int;
 	void *param_get_int;
 };
@@ -860,6 +919,7 @@ static int resolve_runtime_symbols(struct runtime_syms *s)
 	s->find_votable    = lookup(lookup_address, "find_votable");
 	s->vote            = lookup(lookup_address, "vote");
 	s->votable_add_check_func = lookup(lookup_address, "votable_add_check_func");
+	s->strategy_alloc_by_node = lookup(lookup_address, "oplus_chg_strategy_alloc_by_node");
 	s->param_set_int   = lookup(lookup_address, "param_set_int");
 	s->param_get_int   = lookup(lookup_address, "param_get_int");
 
@@ -872,6 +932,7 @@ static int resolve_runtime_symbols(struct runtime_syms *s)
 	    !cfi_is(s->find_votable, 0x5f24bcacU) ||
 	    !cfi_is(s->vote, 0xef4879dbU) ||
 	    !cfi_is(s->votable_add_check_func, 0x23b37acbU) ||
+	    !cfi_is(s->strategy_alloc_by_node, 0x33ab2269U) ||
 	    !s->g_bcdev_ptr || !s->native_virqs || !s->tree_lock ||
 	    !s->of_find_dev || !s->param_set_int || !s->param_get_int) {
 		_printk(KERN_ERR "PJX110_PPS_RUNTIME: runtime symbol or CFI verification failed\n");
@@ -900,6 +961,7 @@ static int resolve_runtime_symbols(struct runtime_syms *s)
 	g_fn_find_votable = s->find_votable;
 	g_fn_vote = s->vote;
 	g_fn_votable_add_check_func = s->votable_add_check_func;
+	g_fn_strategy_alloc_by_node = s->strategy_alloc_by_node;
 	return 1;
 }
 
@@ -1309,7 +1371,20 @@ static int activate_runtime(const struct runtime_syms *s)
 		}
 	}
 
-	/* Verify oplus_pps struct fingerprint & apply requested boost (0/1) */
+	/* Allocate optional turbo strategy (boost=2) from embedded DT child node */
+	if (g_fn_strategy_alloc_by_node && !g_turbo_strategy) {
+		struct device_node *node_turbo = child(node_pps_charge, "pps_charge_turbo_strategy");
+		if (node_turbo) {
+			void *strat = guarded_strategy_alloc_by_node(
+				g_fn_strategy_alloc_by_node, "pps_ufcs_curve", node_turbo);
+			if (strat && (u64)strat < (u64)(-4095LL)) {
+				g_turbo_strategy = strat;
+				turbo_ready = 1;
+			}
+		}
+	}
+
+	/* Verify oplus_pps struct fingerprint & apply requested boost (0/1/2) */
 	if (!ensure_pps_chip_verified())
 		return 15;
 	if (apply_boost_state(boost, final_profile) != 0)
@@ -1346,7 +1421,7 @@ int init_module(void)
 	if ((activate != 0 && activate != 1) ||
 	    (profile != 0 && profile != 33 && profile != 55) ||
 	    (pps_first != 0 && pps_first != 1) ||
-	    (boost != 0 && boost != 1) ||
+	    (boost != 0 && boost != 1 && boost != 2) ||
 	    !validate_offset_params()) {
 		failure_code = 1;
 		status = -1;

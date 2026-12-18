@@ -73,7 +73,7 @@ if [ "$profile" = 0 ]; then
   printf '3000\n' > "$PARAMS/vc_max_curr_after"
 else
   printf '%s\n' "$boost" > "$PARAMS/active_boost"
-  if [ "$boost" = 1 ]; then printf '4540\n' > "$PARAMS/pps_full_vbat_now"; else printf '4470\n' > "$PARAMS/pps_full_vbat_now"; fi
+  if [ "$boost" = 1 ] || [ "$boost" = 2 ]; then printf '4575\n' > "$PARAMS/pps_full_vbat_now"; else printf '4470\n' > "$PARAMS/pps_full_vbat_now"; fi
   if [ "$profile" = 55 ]; then printf '5000\n' > "$PARAMS/vc_max_curr_after"; else printf '3000\n' > "$PARAMS/vc_max_curr_after"; fi
 fi
 printf '2\n' > "$PARAMS/status"
@@ -110,7 +110,7 @@ assert_contains "$out" "result=applied" "set 55 boost applied"
 assert_contains "$out" "loaded=1" "module loaded"
 assert_contains "$out" "active_profile=55" "profile 55"
 assert_contains "$out" "active_boost=1" "boost active"
-assert_contains "$out" "pps_full_vbat=4540" "boost vbat 4540"
+assert_contains "$out" "pps_full_vbat=4575" "boost vbat 4575"
 assert_contains "$out" "boot_apply=1" "boot apply persisted"
 insmod_args="$(cat "$INSMOD_LOG")"
 assert_contains "$insmod_args" "cpa_curr_off=776" "insmod F400 cpa_curr_off"
@@ -120,20 +120,25 @@ assert_contains "$insmod_args" "vc_lock_off=192" "insmod F400 vc_lock_off"
 assert_contains "$insmod_args" "pps_ostrat_off=2096" "insmod F400 pps_ostrat_off"
 assert_contains "$insmod_args" "pps_fo_off=2536" "insmod F400 pps_fo_off"
 
-# 3. Hot-switch while loaded to 33W, boost=0
+# 3. Hot-switch while loaded: 55W boost=2 (turbo) -> 33W boost=0
+printf '2\n' > "$SYS/module/pjx110_pps_runtime/parameters/active_boost"
+out="$(run_zf set 55 1 1 2)"
+assert_contains "$out" "result=applied" "hot-switch 55 boost=2 turbo"
+assert_contains "$out" "active_profile=55" "hot-switched profile 55 turbo"
+assert_contains "$out" "active_boost=2" "hot-switched boost 2 turbo"
 printf '0\n' > "$SYS/module/pjx110_pps_runtime/parameters/active_boost"
 out="$(run_zf set 33 1 0 0)"
 assert_contains "$out" "result=applied" "hot-switch 33 boost=0"
 assert_contains "$out" "active_profile=33" "hot-switched profile 33"
 assert_contains "$out" "active_boost=0" "hot-switched boost 0"
 
-# 4. Boot auto-apply on clean reboot
+# 4. Boot auto-apply on clean reboot (with boost=2 turbo)
 rm -rf "$SYS/module"
-printf 'format=1\nprofile=55\nboot_apply=1\npps_first=0\nboost=1\n' > "$STATE/zeroflash.conf"
+printf 'format=1\nprofile=55\nboot_apply=1\npps_first=0\nboost=2\n' > "$STATE/zeroflash.conf"
 out="$(run_zf boot)"
-assert_contains "$out" "result=applied" "boot auto-apply"
+assert_contains "$out" "result=applied" "boot auto-apply turbo"
 assert_contains "$out" "active_profile=55" "boot applied 55"
-assert_contains "$out" "active_boost=1" "boot applied boost"
+assert_contains "$out" "active_boost=2" "boot applied turbo boost=2"
 [ ! -e "$STATE/zeroflash.pending" ] || fail "pending marker should be cleared after boot"
 
 # 5. Boot-guard auto-fuse when previous boot left pending marker behind
