@@ -10,7 +10,7 @@ PPS_STATE_READ_ONLY=1
 # mutual-exclusion, and boot-guard auto-fuse protections.
 
 ZF_EXPECTED_KERNEL_GLOB="6.1.*-android14-11*"
-ZF_EXPECTED_KO_SHA="2447c75681799a5090c6408a65a41b07d37e56f7fbd026889d58c1197eb86f3e"
+ZF_EXPECTED_KO_SHA="dccd5cd1b56189487df16b97085245de7e693c92d3b1e14e53e8660a2cdb4126"
 ZF_EXPECTED_PROFILES_SHA="7b04bf659ffe910a3d0ce5861fef40c3a17e162902d84f53614acfa4c33823de"
 
 zf_paths() {
@@ -308,27 +308,42 @@ zf_last_kernel_error() {
 
 zf_apply_loaded() {
   _target="$1"; _first="$2"; _boost="${3:-0}"
-  # Apply profile first (enforces idle check in kernel; returns EBUSY if fast-charging).
-  if ! printf '%s\n' "$_target" > "$ZF_MOD_PARAMS/profile" 2>/dev/null; then
-    return 2
+  ZF_APPLY_ERR=""
+  _cur_p="$(zf_read_param profile 2>/dev/null || echo '')"
+  _cur_f="$(zf_read_param pps_first 2>/dev/null || echo '')"
+  _cur_b="$(zf_read_param boost 2>/dev/null || echo '')"
+  _cur_ab="$(zf_read_param active_boost 2>/dev/null || echo '')"
+
+  # Apply profile only when changed (enforces idle check in kernel; returns EBUSY if fast-charging).
+  if [ "$_cur_p" != "$_target" ]; then
+    if ! _werr="$({ printf '%s\n' "$_target" > "$ZF_MOD_PARAMS/profile"; } 2>&1)"; then
+      ZF_APPLY_ERR="profile=$_target: ${_werr}"
+      return 2
+    fi
   fi
-  if [ -w "$ZF_MOD_PARAMS/pps_first" ]; then
-    printf '%s\n' "$_first" > "$ZF_MOD_PARAMS/pps_first" 2>/dev/null || return 2
+  if [ -w "$ZF_MOD_PARAMS/pps_first" ] && [ "$_cur_f" != "$_first" ]; then
+    if ! _werr="$({ printf '%s\n' "$_first" > "$ZF_MOD_PARAMS/pps_first"; } 2>&1)"; then
+      ZF_APPLY_ERR="pps_first=$_first: ${_werr}"
+      return 2
+    fi
   fi
-  if [ -w "$ZF_MOD_PARAMS/boost" ]; then
-    printf '%s\n' "$_boost" > "$ZF_MOD_PARAMS/boost" 2>/dev/null || return 2
+  _expect_b=0
+  if [ "$_target" != 0 ]; then
+    _expect_b="$_boost"
+    if [ "$_expect_b" = 2 ] && [ "$(zf_read_param turbo_ready 2>/dev/null || echo 1)" = 0 ]; then
+      _expect_b=1
+    fi
+  fi
+  if [ -w "$ZF_MOD_PARAMS/boost" ] && { [ "$_cur_b" != "$_boost" ] || [ "$_cur_ab" != "$_expect_b" ]; }; then
+    if ! _werr="$({ printf '%s\n' "$_boost" > "$ZF_MOD_PARAMS/boost"; } 2>&1)"; then
+      ZF_APPLY_ERR="boost=$_boost: ${_werr}"
+      return 2
+    fi
   fi
   _read_p="$(zf_read_param profile)"
   [ "$_read_p" = "$_target" ] || return 1
   if [ -r "$ZF_MOD_PARAMS/active_boost" ]; then
     _read_b="$(zf_read_param active_boost)"
-    _expect_b=0
-    if [ "$_target" != 0 ]; then
-      _expect_b="$_boost"
-      if [ "$_expect_b" = 2 ] && [ "$(zf_read_param turbo_ready 2>/dev/null || echo 1)" = 0 ]; then
-        _expect_b=1
-      fi
-    fi
     [ "$_read_b" = "$_expect_b" ] || return 1
   fi
   return 0
@@ -428,7 +443,21 @@ zf_mutate() (
     zf_apply_loaded "$target" "$pps_first" "$boost"
     rc=$?
     if [ "$rc" -eq 2 ]; then
-      zf_error '当前正在快充或接口拒绝写入，请先拔掉充电线再切换档位'
+      _kerr="$(zf_last_kernel_error)"
+      _aerr="$(printf '%s' "${ZF_APPLY_ERR:-}" | tr '\r\n' '  ' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | cut -c 1-140)"
+      case "$_kerr $_aerr" in
+        *"unplug"*|*"fast charge active"*|*"Resource busy"*|*"busy"*)
+          zf_error '当前正在快充，请先拔掉充电线再切换档位'
+          ;;
+        *)
+          _detail="${_kerr:-$_aerr}"
+          if [ -n "$_detail" ]; then
+            zf_error "档位切换失败（${_detail}），请拔线后重试"
+          else
+            zf_error '当前正在快充或接口拒绝写入，请先拔掉充电线再切换档位'
+          fi
+          ;;
+      esac
       return 1
     elif [ "$rc" -ne 0 ]; then
       zf_error '热切换回读校验失败，请刷新状态'

@@ -48,6 +48,6 @@ fi
 
 ui_print ""
 ui_print "[+] 安装完成。打开 WebUI 可选择动态模式（免重启热切 + 充电加速）或 DTBO 模式。"
-ui_print "[+] 动态模式不写分区；DTBO 模式仅写当前槽 DTBO，保留完整 AVB。"
+ui_print "[+] 动态模式不写分区，且已内置 OnePPS 免 Root 联动通道；DTBO 模式仅写当前槽 DTBO，保留完整 AVB。"
 ui_print "[!] 保持 Bootloader 解锁；仅 400 固件已实测。"
 ui_print "[!] 55W 需要支持 5A PPS 的充电器与线材。"

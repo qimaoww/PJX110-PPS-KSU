@@ -1,5 +1,12 @@
 #!/system/bin/sh
 MODDIR="${0%/*}"
+[ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
+
+# Start rootless OnePPS bridge daemon immediately (abstract Unix socket \0onepps_ctl).
+if [ -x "$MODDIR/bin/onepps_ctld" ] && [ -f "$MODDIR/bin/onepps_bridge.sh" ]; then
+  "$MODDIR/bin/onepps_ctld" "$MODDIR/bin/onepps_bridge.sh" >/dev/null 2>&1 &
+fi
+
 # One bounded boot application, never poll or fight another program's changes.
 count=0
 while [ "$count" -lt 90 ]; do

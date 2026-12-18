@@ -709,6 +709,8 @@ static int apply_runtime_profile(int target, int use_pps_first, int with_votable
 
 	active_profile = target;
 	profile = target;
+	if (target == 0)
+		boost = 0;
 	if (with_votables && pps_chip_verified)
 		apply_boost_state(boost, target);
 	_printk(KERN_INFO "PJX110_PPS_RUNTIME: switched profile=%d (pps_first=%d, boost=%d, vc_curr=%d mA)\n",
@@ -755,6 +757,8 @@ int pjx110_profile_set(const char *val, const struct kernel_param *kp)
 		profile = parsed;
 		return 0;
 	}
+	if (parsed == active_profile)
+		return 0;
 	return apply_runtime_profile(parsed, pps_first, 1);
 }
 
@@ -778,6 +782,7 @@ int pjx110_profile_get(char *buffer, const struct kernel_param *kp)
 int pjx110_pps_first_set(const char *val, const struct kernel_param *kp)
 {
 	int parsed = 0;
+	int rc;
 	(void)kp;
 
 	if (!val)
@@ -800,12 +805,13 @@ int pjx110_pps_first_set(const char *val, const struct kernel_param *kp)
 		pps_first = parsed;
 		return 0;
 	}
-	if (active_profile == 0) {
+	if (active_profile == 0 || parsed == pps_first) {
 		pps_first = parsed;
 		return 0;
 	}
-	if (apply_runtime_profile(active_profile, parsed, 1) != 0)
-		return -EBUSY;
+	rc = apply_runtime_profile(active_profile, parsed, 1);
+	if (rc != 0)
+		return rc;
 	pps_first = parsed;
 	return 0;
 }
@@ -833,6 +839,8 @@ int pjx110_boost_set(const char *val, const struct kernel_param *kp)
 		parsed = 0;
 	else if (*val == '1')
 		parsed = 1;
+	else if (*val == '2')
+		parsed = 2;
 	else
 		return -EINVAL;
 	++val;
@@ -843,6 +851,12 @@ int pjx110_boost_set(const char *val, const struct kernel_param *kp)
 
 	if (!g_active) {
 		boost = parsed;
+		return 0;
+	}
+	if (parsed == boost &&
+	    ((active_profile == 0 && active_boost == 0) ||
+	     (active_profile != 0 &&
+	      (active_boost == parsed || (parsed == 2 && !g_turbo_strategy && active_boost == 1))))) {
 		return 0;
 	}
 	rc = apply_boost_state(parsed, active_profile);

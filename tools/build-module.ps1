@@ -13,7 +13,7 @@ if ($TestLabel -and -not $LocalTest) { throw 'TestLabel is only supported for a 
 $suffix = if ($TestLabel) { "-$TestLabel" } else { '' }
 $output = Join-Path $dist "PJX110-PPS-KSU-$version$suffix.zip"
 $temporary = Join-Path $dist ('.build-' + [guid]::NewGuid().ToString('N') + '.zip')
-$files = @('module.prop','customize.sh','common.sh','service.sh','uninstall.sh','skip_mount','README.md','RECOVERY.md','FIRMWARES.md','FIRMWARES.json','LICENSE','THIRD_PARTY_NOTICES.md')
+$files = @('module.prop','customize.sh','common.sh','service.sh','uninstall.sh','sepolicy.rule','skip_mount','README.md','RECOVERY.md','FIRMWARES.md','FIRMWARES.json','LICENSE','THIRD_PARTY_NOTICES.md')
 foreach ($directory in @('bin','ko','templates','webroot','rescue','LICENSES')) {
     $files += Get-ChildItem -LiteralPath (Join-Path $repo $directory) -File -Recurse |
         ForEach-Object { [IO.Path]::GetRelativePath($repo, $_.FullName).Replace('\','/') }

@@ -1,0 +1,9 @@
+typeattribute ksu mlstrustedobject
+typeattribute su mlstrustedobject
+typeattribute magisk mlstrustedobject
+allow untrusted_app_all ksu unix_stream_socket connectto
+allow untrusted_app ksu unix_stream_socket connectto
+allow untrusted_app_all su unix_stream_socket connectto
+allow untrusted_app su unix_stream_socket connectto
+allow untrusted_app_all magisk unix_stream_socket connectto
+allow untrusted_app magisk unix_stream_socket connectto
