@@ -155,6 +155,8 @@ cmd_status() {
   kv cap_boost_max 2
   kv cap_pps_first 1
   kv cap_dual_cell 1
+  kv cap_dtbo 1
+  kv dtbo_bridge_ver 1
   kv ko_name "pjx110_pps_runtime.ko"
   kv run_mode ksu_linked
   kv mod_active 1
@@ -316,6 +318,57 @@ case "${1:-status}" in
   logs)
     echo "=== PJX110 动态模式与充电日志 ==="
     dmesg 2>/dev/null | grep -Ei 'pjx110_pps_runtime|OPLUS_CHG\[(CPA|PPS|UFCS)\]|oplus_third_pps_target_voltage_check|voltage_cell1' | tail -n 36
+    ;;
+  dtbo_status)
+    /system/bin/sh "$MODDIR/bin/dtbo_state.sh"
+    ;;
+  dtbo_mode)
+    case "${2:-}" in
+      enable)
+        /system/bin/sh "$MODDIR/bin/patch_mode.sh" enable
+        ;;
+      recheck)
+        /system/bin/sh "$MODDIR/bin/patch_mode.sh" recheck
+        ;;
+      promote)
+        /system/bin/sh "$MODDIR/bin/promote_full.sh"
+        ;;
+      select_static)
+        _snap="$(/system/bin/sh "$MODDIR/bin/dtbo_state.sh" 2>/dev/null || true)"
+        _slot="$(kv_get "$_snap" slot_suffix)"
+        _sha="$(kv_get "$_snap" sha256)"
+        if [ -z "$_slot" ] || [ -z "$_sha" ]; then
+          echo "无法读取当前槽位或 DTBO 哈希，请先校验 DTBO" >&2
+          exit 1
+        fi
+        /system/bin/sh "$MODDIR/bin/select_static_full.sh" "$_slot" "$_sha"
+        ;;
+      *)
+        echo "不支持的 DTBO 模式操作: ${2:-}" >&2
+        exit 22
+        ;;
+    esac
+    ;;
+  dtbo_apply)
+    _target="${2:-}"
+    case "$_target" in
+      stock|pps33|pps55) ;;
+      *)
+        echo "不支持的 DTBO 档位: $_target" >&2
+        exit 22
+        ;;
+    esac
+    _snap="$(/system/bin/sh "$MODDIR/bin/dtbo_state.sh" 2>/dev/null || true)"
+    _mm="$(kv_get "$_snap" management_mode)"
+    if [ "$_mm" = "patch" ]; then
+      /system/bin/sh "$MODDIR/bin/patch_toggle.sh" "$_target"
+    else
+      /system/bin/sh "$MODDIR/bin/toggle.sh" "$_target"
+    fi
+    ;;
+  reboot)
+    sync
+    /system/bin/svc power reboot 2>/dev/null || /system/bin/reboot
     ;;
   *)
     echo "unsupported action: ${1:-}" >&2

@@ -8,7 +8,8 @@
  * Security model:
  *  1. Peer credentials verified via kernel SO_PEERCRED: only uid 0 or the exact
  *     appId of "io.github.qimaoww.onepps" from /data/system/packages.list is accepted.
- *  2. Strict 9-action allowlist with strict parameter validation.
+ *  2. Strict 13-action allowlist (dynamic PPS + UFCS + KSU-linked DTBO + reboot)
+ *     with strict parameter validation.
  *  3. Direct execve("/system/bin/sh", argv, envp) - zero shell string interpolation.
  *  4. Immediately refuses requests if module disable/remove marker exists.
  */
@@ -427,7 +428,8 @@ static int parse_and_validate_cmd(char *line, char **out_action, char **out_arg1
     }
 
     if (c_streq(action, "status") || c_streq(action, "disable") ||
-        c_streq(action, "clear_fuse") || c_streq(action, "logs")) {
+        c_streq(action, "clear_fuse") || c_streq(action, "logs") ||
+        c_streq(action, "dtbo_status") || c_streq(action, "reboot")) {
         if (arg1 != NULL || arg2 != NULL) return 0;
     } else if (c_streq(action, "apply")) {
         if (arg1 == NULL || arg2 != NULL) return 0;
@@ -442,6 +444,13 @@ static int parse_and_validate_cmd(char *line, char **out_action, char **out_arg1
         if (arg1 == NULL) return 0;
         if (!(c_streq(arg1, "0") || c_streq(arg1, "1"))) return 0;
         if (arg2 != NULL && !(c_streq(arg2, "0") || c_streq(arg2, "1"))) return 0;
+    } else if (c_streq(action, "dtbo_mode")) {
+        if (arg1 == NULL || arg2 != NULL) return 0;
+        if (!(c_streq(arg1, "enable") || c_streq(arg1, "recheck") ||
+              c_streq(arg1, "promote") || c_streq(arg1, "select_static"))) return 0;
+    } else if (c_streq(action, "dtbo_apply")) {
+        if (arg1 == NULL || arg2 != NULL) return 0;
+        if (!(c_streq(arg1, "stock") || c_streq(arg1, "pps33") || c_streq(arg1, "pps55"))) return 0;
     } else {
         return 0;
     }
@@ -514,7 +523,9 @@ static int run_ctl(const char *ctl_path, char *action, char *arg1, char *arg2,
     pfds[1].events = POLLIN;
 
     int timed_out = 0;
-    int timeout_ticks = 50; /* 50 * 500ms = 25s max */
+    int is_dtbo = (c_streq(action, "dtbo_status") || c_streq(action, "dtbo_mode") ||
+                   c_streq(action, "dtbo_apply"));
+    int timeout_ticks = is_dtbo ? 180 : 50; /* 90s for DTBO verify/flash, 25s for normal */
     char drain[512];
 
     while (open_cnt > 0) {
