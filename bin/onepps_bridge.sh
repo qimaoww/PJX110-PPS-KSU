@@ -76,11 +76,21 @@ emit_common_telemetry() {
   fi
 
   _usb_on="$(read_node "$_usb/online")"
-  [ -z "$_usb_on" ] && _usb_on="$(read_node "$_ac/online")"
-  _usb_v="$(read_node "$_usb/voltage_now")"
-  [ -z "$_usb_v" ] && _usb_v="$(read_node "$_main/voltage_now")"
-  _usb_i="$(read_node "$_usb/current_now")"
-  [ -z "$_usb_i" ] && _usb_i="$(read_node "$_main/current_now")"
+  _ac_on="$(read_node "$_ac/online")"
+  if [ "$_usb_on" = "1" ] || [ "$_ac_on" = "1" ]; then
+    _usb_on=1
+  elif [ "$_usb_on" = "0" ] || [ "$_ac_on" = "0" ]; then
+    _usb_on=0
+  fi
+  if [ "$_usb_on" = "0" ]; then
+    _usb_v=""
+    _usb_i=""
+  else
+    _usb_v="$(read_node "$_usb/voltage_now")"
+    [ -z "$_usb_v" ] && _usb_v="$(read_node "$_main/voltage_now")"
+    _usb_i="$(read_node "$_usb/current_now")"
+    [ -z "$_usb_i" ] && _usb_i="$(read_node "$_main/current_now")"
+  fi
   _usb_type_raw="$(read_node "$_usb/usb_type")"
   _usb_proto="$(extract_bracket "$_usb_type_raw")"
   [ -z "$_usb_proto" ] && _usb_proto="$(read_node "$_usb/real_type")"

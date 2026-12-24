@@ -443,14 +443,20 @@ zf_mutate() (
     zf_apply_loaded "$target" "$pps_first" "$boost"
     rc=$?
     if [ "$rc" -eq 2 ]; then
-      _kerr="$(zf_last_kernel_error)"
       _aerr="$(printf '%s' "${ZF_APPLY_ERR:-}" | tr '\r\n' '  ' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | cut -c 1-140)"
-      case "$_kerr $_aerr" in
-        *"unplug"*|*"fast charge active"*|*"Resource busy"*|*"busy"*)
+      case "$_aerr" in
+        *"Resource busy"*|*"busy"*)
           zf_error '当前正在快充，请先拔掉充电线再切换档位'
           ;;
+        *"boost=2:"*"Invalid argument"*)
+          zf_error '当前内核内存仍驻留旧版模块（不支持极速档），请重启手机后再切换'
+          ;;
+        *"Invalid argument"*)
+          zf_error "参数被内核拒绝（${_aerr}），请重启手机后重试"
+          ;;
         *)
-          _detail="${_kerr:-$_aerr}"
+          _kerr="$(zf_last_kernel_error)"
+          _detail="${_aerr:-$_kerr}"
           if [ -n "$_detail" ]; then
             zf_error "档位切换失败（${_detail}），请拔线后重试"
           else

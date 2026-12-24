@@ -7,7 +7,7 @@ $dist = Join-Path $repo 'dist'
 if ($LocalTest) { $dist = Join-Path $dist 'local-test' }
 $versionLine = Get-Content -LiteralPath (Join-Path $repo 'module.prop') | Where-Object { $_ -match '^version=' }
 $version = $versionLine -replace '^version=', ''
-if ($version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid module version' }
+if ($version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:-rc[0-9]+)?$') { throw 'Invalid module version' }
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
 if ($TestLabel -and -not $LocalTest) { throw 'TestLabel is only supported for a local test build' }
 $suffix = if ($TestLabel) { "-$TestLabel" } else { '' }
