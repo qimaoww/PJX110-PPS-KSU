@@ -95,9 +95,11 @@ emit_common_telemetry() {
   _usb_proto="$(extract_bracket "$_usb_type_raw")"
   [ -z "$_usb_proto" ] && _usb_proto="$(read_node "$_usb/real_type")"
   [ -z "$_usb_proto" ] && _usb_proto="$(read_node "$_usb/type")"
+  _wls_on="$(read_node "$_ps/wireless/online")"
   _pps_ing="$(read_node "$_oplus/ppschg_ing")"
   _vooc_ing="$(read_node "$_oplus/voocchg_ing")"
-  _fast_chg="$(read_node /sys/class/oplus_chg/usb/fast_chg_type)"
+  _usb_fast_chg="$(read_node /sys/class/oplus_chg/usb/fast_chg_type)"
+  _fast_chg="$_usb_fast_chg"
   [ -z "$_fast_chg" ] && _fast_chg="$(read_node "$_oplus/fast_charge")"
   _soh="$(read_node "$_oplus/battery_soh")"
 
@@ -117,11 +119,13 @@ emit_common_telemetry() {
   kv batt_i "$_batt_i"
   kv batt_i_unit "$_bat_i_unit"
   kv usb_online "${_usb_on:-0}"
+  kv wireless_online "${_wls_on:-0}"
   kv usb_v "$_usb_v"
   kv usb_i "$_usb_i"
   kv usb_proto "$_usb_proto"
   kv ppschg_ing "$_pps_ing"
   kv vooc_active "$_vooc_ing"
+  kv usb_fast_chg_type "$_usb_fast_chg"
   kv fast_charge "$_fast_chg"
   kv soh "$_soh"
 }
@@ -193,6 +197,15 @@ cmd_status() {
   _hw="$(kv_get "$_zf" hardware_tested)"
   _dtbo="$(kv_get "$_zf" dtbo_active)"
   _msg="$(kv_get "$_zf" message)"
+  _ko_src="$(kv_get "$_zf" ko_loaded_source)"
+  _ko_rev="$(kv_get "$_zf" ko_loaded_rev)"
+  _ko_exp="$(kv_get "$_zf" ko_expected_rev)"
+  _ko_lat="$(kv_get "$_zf" ko_is_latest)"
+  _ko_match="$(kv_get "$_zf" ko_channel_match)"
+  _ko_reb="$(kv_get "$_zf" ko_need_reboot)"
+  _ko_reb_msg="$(kv_get "$_zf" ko_reboot_reason)"
+  _boot_def="$(kv_get "$_zf" boot_deferred)"
+  _boot_def_msg="$(kv_get "$_zf" boot_deferred_reason)"
 
   _compat=0
   [ "$_st" = "ok" ] && _compat=1
@@ -227,6 +240,15 @@ cmd_status() {
   kv matched_firmware "$_fw"
   kv hardware_tested "${_hw:-0}"
   kv incompat_reason "$_msg"
+  kv ko_loaded_source "${_ko_src:-none}"
+  kv ko_loaded_rev "${_ko_rev:-0}"
+  kv ko_expected_rev "${_ko_exp:-3}"
+  kv ko_is_latest "${_ko_lat:-1}"
+  kv ko_channel_match "${_ko_match:-1}"
+  kv ko_need_reboot "${_ko_reb:-0}"
+  kv ko_reboot_reason "$_ko_reb_msg"
+  kv boot_deferred "${_boot_def:-0}"
+  kv boot_deferred_reason "$_boot_def_msg"
 
   emit_ufcs_status
 }

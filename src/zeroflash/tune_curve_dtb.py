@@ -33,6 +33,33 @@ def make_lcf_curve(steps):
     return bytes(out)
 
 
+def make_bal_curve(base_vbat, currents):
+    """Build balanced silicon_1 curve with OCV-safe tail (-5 mV / -10 mV / -10 mV exit)."""
+    n = len(currents)
+    steps = []
+    for idx, curr in enumerate(currents):
+        ex = 1 if idx == n - 1 else 0
+        if n >= 3 and idx == n - 3:
+            v = base_vbat - 5
+        elif n >= 2 and idx >= n - 2:
+            v = base_vbat - 10
+        else:
+            v = base_vbat
+        steps.append((v, curr, ex))
+    return make_curve(steps)
+
+
+def make_turbo_curve(base_vbat, exit_vbat, currents):
+    """Build turbo silicon_1 curve holding full voltage ceiling until final exit step."""
+    n = len(currents)
+    steps = []
+    for idx, curr in enumerate(currents):
+        ex = 1 if idx == n - 1 else 0
+        v = exit_vbat if ex else base_vbat
+        steps.append((v, curr, ex))
+    return make_curve(steps)
+
+
 # All 21 PJX110 (OnePlus Ace 3 Pro) firmwares exclusively ship the 6100 mAh silicon_1
 # Glacier cell, whose stock factory fast-charge envelope in both oplus,ufcs_charge/silicon_1
 # and sc8517/silicon_1/svooc_charge_strategy is:
@@ -40,163 +67,96 @@ def make_lcf_curve(steps):
 #   - normal_low (20-35C):                         4565 mV ceiling, 4575 mV SW full
 #   - normal HW full ceiling:                      4585 mV (FFC FV ceiling: 4590 mV)
 #
-# Three live hot-switch boost modes (zero-reboot):
-#   boost=0 (关闭):     stock pps_charge_third_strategy (4460/4470/4480 mV) + stock voters
-#   boost=1 (均衡加速): pps_charge_oplus_strategy (12-step silicon_1 + OCV-safe tail taper,
-#                       retains LIMIT_FCL_VOTER & stock 41C 3000/3000/2000 mA high_current)
-#   boost=2 (极速):     pps_charge_turbo_strategy (12-step max-speed silicon_1 + 4570/4565 mV
-#                       exit minimizing 2.8W FFC tail, plus runtime LIMIT_FCL_VOTER filter
-#                       and 55W-scaled 4500/4000/3000 mA 41-43C thermal table)
-# Cold (little_cold, cool), hot (warm 44C+), and boost=0 third_strategy remain 100% stock.
+# Adaptive PPS charger tiers (selected at plug-in from BASE_MAX_VOTER so non-55W chargers
+# drop current within 2.5s instead of stalling 5-15s above 4560/4565 mV and triggering
+# premature CHG_FULL_VOTER exit into 2.8W trickle):
+#   - tier 55 (>4550 mA):       55W (11V/5A)
+#   - tier 49 (4151..4550 mA):  49W / 49.5W (11V/4.45-4.5A)
+#   - tier 45 (3401..4150 mA):  45W / 44W / 40W (11V/3.5-4.1A)
+#   - tier 33 (2801..3400 mA):  33W / 36W (11V/3.0-3.25A) & profile=33
+#   - tier 30 (<=2800 mA):      30W / 27W / 25W / 22W (11V/2.0-2.75A)
+#
+# Cold (little_cold 0-5C, cool 5-12C), hot (warm 44C+), and boost=0 third_strategy remain 100% stock.
 SILICON1_FULL_COOL_SW_MV = struct.pack(">I", 4570)
 SILICON1_FULL_NORMAL_SW_MV = struct.pack(">I", 4575)
 SILICON1_FULL_NORMAL_HW_MV = struct.pack(">I", 4585)
 STOCK_HIGH_CURRENT = struct.pack(">6I", 3000, 3000, 2000, 3000, 3000, 3000)
 
-# --- boost=1 (均衡加速): pps_charge_oplus_strategy ---
-BAL_NORMAL_HIGH_0_85 = make_curve([
-    (4560, 5000, 0),
-    (4560, 4500, 0),
-    (4560, 4200, 0),
-    (4560, 3800, 0),
-    (4560, 3400, 0),
-    (4560, 3000, 0),
-    (4560, 2600, 0),
-    (4560, 2200, 0),
-    (4560, 1800, 0),
-    (4555, 1500, 0),
-    (4550, 1200, 0),
-    (4550, 1000, 1),
-])
-BAL_NORMAL_HIGH_85_95 = make_curve([
-    (4560, 3500, 0),
-    (4560, 3000, 0),
-    (4560, 2600, 0),
-    (4560, 2200, 0),
-    (4560, 1800, 0),
-    (4555, 1500, 0),
-    (4550, 1200, 0),
-    (4550, 1000, 1),
-])
+TIER_SPEC = {
+    "bal_55": {
+        "n_0_85":   [5000, 4500, 4200, 3800, 3400, 3000, 2600, 2200, 1800, 1500, 1200, 1000],
+        "n_85_95":  [3800, 3400, 3000, 2600, 2200, 1800, 1500, 1200, 1000],
+        "lc_0_85":  [5000, 4400, 3800, 3200, 2600, 2100, 1600, 1300, 1000],
+        "lc_85_95": [3000, 2500, 2000, 1600, 1300, 1000],
+    },
+    "turbo_55": {
+        "n_0_85":   [5000, 4600, 4200, 3800, 3400, 3000, 2600, 2200, 1800, 1500, 1200, 1000],
+        "n_85_95":  [4400, 4000, 3600, 3200, 2800, 2400, 2000, 1600, 1300, 1000],
+        "lc_0_85":  [5000, 4400, 3800, 3200, 2600, 2100, 1600, 1300, 1000],
+        "lc_85_95": [3600, 3000, 2500, 2000, 1600, 1300, 1000],
+    },
+    "bal_49": {
+        "n_0_85":   [4550, 4150, 3750, 3350, 3000, 2650, 2300, 1950, 1650, 1400, 1200, 1000],
+        "n_85_95":  [3800, 3400, 3000, 2600, 2200, 1800, 1500, 1200, 1000],
+        "lc_0_85":  [4550, 4100, 3550, 3050, 2550, 2100, 1650, 1300, 1000],
+        "lc_85_95": [3000, 2550, 2100, 1650, 1300, 1000],
+    },
+    "turbo_49": {
+        "n_0_85":   [4550, 4150, 3750, 3350, 3000, 2650, 2300, 1950, 1650, 1400, 1200, 1000],
+        "n_85_95":  [4550, 4150, 3750, 3350, 3000, 2650, 2300, 1950, 1650, 1300, 1000],
+        "lc_0_85":  [4550, 4100, 3550, 3050, 2550, 2100, 1650, 1300, 1000],
+        "lc_85_95": [3600, 3050, 2550, 2100, 1650, 1300, 1000],
+    },
+    "bal_45": {
+        "n_0_85":   [4150, 3750, 3350, 3000, 2650, 2300, 1950, 1650, 1400, 1200, 1000],
+        "n_85_95":  [3650, 3250, 2850, 2450, 2050, 1700, 1400, 1200, 1000],
+        "lc_0_85":  [4150, 3700, 3250, 2800, 2350, 1950, 1600, 1300, 1000],
+        "lc_85_95": [3000, 2550, 2100, 1650, 1300, 1000],
+    },
+    "turbo_45": {
+        "n_0_85":   [4150, 3750, 3350, 3000, 2650, 2300, 1950, 1650, 1400, 1200, 1000],
+        "n_85_95":  [4150, 3750, 3350, 3000, 2650, 2300, 1950, 1650, 1300, 1000],
+        "lc_0_85":  [4150, 3700, 3250, 2800, 2350, 1950, 1600, 1300, 1000],
+        "lc_85_95": [3450, 2950, 2500, 2050, 1650, 1300, 1000],
+    },
+    "bal_33": {
+        "n_0_85":   [3400, 2750, 2450, 2150, 1850, 1600, 1400, 1200, 1000],
+        "n_85_95":  [3000, 2650, 2300, 1950, 1650, 1400, 1200, 1000],
+        "lc_0_85":  [3400, 2700, 2350, 2000, 1650, 1350, 1000],
+        "lc_85_95": [2750, 2350, 2000, 1650, 1350, 1000],
+    },
+    "turbo_33": {
+        "n_0_85":   [3400, 2750, 2450, 2150, 1850, 1600, 1400, 1200, 1000],
+        "n_85_95":  [3400, 2750, 2450, 2150, 1850, 1600, 1300, 1000],
+        "lc_0_85":  [3400, 2700, 2350, 2000, 1650, 1350, 1000],
+        "lc_85_95": [3000, 2600, 2200, 1850, 1550, 1300, 1000],
+    },
+    "bal_30": {
+        "n_0_85":   [2800, 2450, 2150, 1850, 1600, 1400, 1200, 1000],
+        "n_85_95":  [2600, 2250, 1950, 1650, 1400, 1200, 1000],
+        "lc_0_85":  [2800, 2400, 2050, 1700, 1350, 1000],
+        "lc_85_95": [2400, 2050, 1700, 1350, 1000],
+    },
+    "turbo_30": {
+        "n_0_85":   [2800, 2450, 2150, 1850, 1600, 1400, 1200, 1000],
+        "n_85_95":  [2800, 2450, 2150, 1850, 1600, 1300, 1000],
+        "lc_0_85":  [2800, 2400, 2050, 1700, 1350, 1000],
+        "lc_85_95": [2600, 2250, 1900, 1600, 1300, 1000],
+    },
+}
 
-BAL_NORMAL_LOW_0_85 = make_curve([
-    (4565, 5000, 0),
-    (4565, 4500, 0),
-    (4565, 4200, 0),
-    (4565, 3800, 0),
-    (4565, 3400, 0),
-    (4565, 3000, 0),
-    (4565, 2600, 0),
-    (4565, 2200, 0),
-    (4565, 1800, 0),
-    (4560, 1500, 0),
-    (4555, 1200, 0),
-    (4555, 1000, 1),
-])
-BAL_NORMAL_LOW_85_95 = make_curve([
-    (4565, 3500, 0),
-    (4565, 3000, 0),
-    (4565, 2600, 0),
-    (4565, 2200, 0),
-    (4565, 1800, 0),
-    (4560, 1500, 0),
-    (4555, 1200, 0),
-    (4555, 1000, 1),
-])
-
-BAL_LITTLE_COOL_0_85 = make_curve([
-    (4560, 5000, 0),
-    (4560, 4200, 0),
-    (4560, 3600, 0),
-    (4560, 3000, 0),
-    (4560, 2500, 0),
-    (4560, 2000, 0),
-    (4555, 1600, 0),
-    (4550, 1300, 0),
-    (4550, 1000, 1),
-])
-BAL_LITTLE_COOL_85_95 = make_curve([
-    (4560, 2500, 0),
-    (4560, 2000, 0),
-    (4555, 1600, 0),
-    (4550, 1300, 0),
-    (4550, 1000, 1),
-])
-
-# --- boost=2 (极速): pps_charge_turbo_strategy ---
-TURBO_NORMAL_HIGH_0_85 = make_curve([
-    (4560, 5000, 0),
-    (4560, 4600, 0),
-    (4560, 4200, 0),
-    (4560, 3800, 0),
-    (4560, 3400, 0),
-    (4560, 3000, 0),
-    (4560, 2600, 0),
-    (4560, 2200, 0),
-    (4560, 1800, 0),
-    (4560, 1500, 0),
-    (4560, 1200, 0),
-    (4565, 1000, 1),
-])
-TURBO_NORMAL_HIGH_85_95 = make_curve([
-    (4560, 4200, 0),
-    (4560, 3800, 0),
-    (4560, 3400, 0),
-    (4560, 3000, 0),
-    (4560, 2600, 0),
-    (4560, 2200, 0),
-    (4560, 1800, 0),
-    (4560, 1500, 0),
-    (4560, 1200, 0),
-    (4565, 1000, 1),
-])
-
-TURBO_NORMAL_LOW_0_85 = make_curve([
-    (4565, 5000, 0),
-    (4565, 4600, 0),
-    (4565, 4200, 0),
-    (4565, 3800, 0),
-    (4565, 3400, 0),
-    (4565, 3000, 0),
-    (4565, 2600, 0),
-    (4565, 2200, 0),
-    (4565, 1800, 0),
-    (4565, 1500, 0),
-    (4565, 1200, 0),
-    (4570, 1000, 1),
-])
-TURBO_NORMAL_LOW_85_95 = make_curve([
-    (4565, 4200, 0),
-    (4565, 3800, 0),
-    (4565, 3400, 0),
-    (4565, 3000, 0),
-    (4565, 2600, 0),
-    (4565, 2200, 0),
-    (4565, 1800, 0),
-    (4565, 1500, 0),
-    (4565, 1200, 0),
-    (4570, 1000, 1),
-])
-
-TURBO_LITTLE_COOL_0_85 = make_curve([
-    (4560, 5000, 0),
-    (4560, 4400, 0),
-    (4560, 3800, 0),
-    (4560, 3200, 0),
-    (4560, 2600, 0),
-    (4560, 2100, 0),
-    (4560, 1600, 0),
-    (4560, 1300, 0),
-    (4565, 1000, 1),
-])
-TURBO_LITTLE_COOL_85_95 = make_curve([
-    (4560, 3200, 0),
-    (4560, 2600, 0),
-    (4560, 2100, 0),
-    (4560, 1600, 0),
-    (4560, 1300, 0),
-    (4565, 1000, 1),
-])
+EXTRA_STRATEGY_NODES = [
+    ("pps_charge_turbo_strategy",    "turbo_55"),
+    ("pps_charge_bal_49_strategy",   "bal_49"),
+    ("pps_charge_turbo_49_strategy", "turbo_49"),
+    ("pps_charge_bal_45_strategy",   "bal_45"),
+    ("pps_charge_turbo_45_strategy", "turbo_45"),
+    ("pps_charge_bal_33_strategy",   "bal_33"),
+    ("pps_charge_turbo_33_strategy", "turbo_33"),
+    ("pps_charge_bal_30_strategy",   "bal_30"),
+    ("pps_charge_turbo_30_strategy", "turbo_30"),
+]
+EXTRA_NODE_NAMES = {name for name, _ in EXTRA_STRATEGY_NODES}
 
 # Align low-current-full (LCF) thresholds for 20-35C (t4) and 35-43C (t5) with silicon_1
 # voltage windows (4575..4535 mV / 4570..4530 mV) and the 1000 mA exit step.
@@ -225,33 +185,25 @@ SOC_0_85 = {
 }
 
 
-def strategy_curve_for(mode: str, soc: str, pname: str):
-    if mode == "bal":
-        if soc in SOC_0_85:
-            return {
-                "strategy_temp_normal_high": BAL_NORMAL_HIGH_0_85,
-                "strategy_temp_normal_low": BAL_NORMAL_LOW_0_85,
-                "strategy_temp_little_cool": BAL_LITTLE_COOL_0_85,
-            }.get(pname)
-        if soc == "strategy_soc_range_high":
-            return {
-                "strategy_temp_normal_high": BAL_NORMAL_HIGH_85_95,
-                "strategy_temp_normal_low": BAL_NORMAL_LOW_85_95,
-                "strategy_temp_little_cool": BAL_LITTLE_COOL_85_95,
-            }.get(pname)
-    elif mode == "turbo":
-        if soc in SOC_0_85:
-            return {
-                "strategy_temp_normal_high": TURBO_NORMAL_HIGH_0_85,
-                "strategy_temp_normal_low": TURBO_NORMAL_LOW_0_85,
-                "strategy_temp_little_cool": TURBO_LITTLE_COOL_0_85,
-            }.get(pname)
-        if soc == "strategy_soc_range_high":
-            return {
-                "strategy_temp_normal_high": TURBO_NORMAL_HIGH_85_95,
-                "strategy_temp_normal_low": TURBO_NORMAL_LOW_85_95,
-                "strategy_temp_little_cool": TURBO_LITTLE_COOL_85_95,
-            }.get(pname)
+def strategy_curve_for(tier_key: str, soc: str, pname: str):
+    spec = TIER_SPEC.get(tier_key)
+    if not spec:
+        return None
+    is_turbo = tier_key.startswith("turbo_")
+    if soc in SOC_0_85:
+        if pname == "strategy_temp_normal_high":
+            return make_turbo_curve(4560, 4565, spec["n_0_85"]) if is_turbo else make_bal_curve(4560, spec["n_0_85"])
+        if pname == "strategy_temp_normal_low":
+            return make_turbo_curve(4565, 4570, spec["n_0_85"]) if is_turbo else make_bal_curve(4565, spec["n_0_85"])
+        if pname == "strategy_temp_little_cool":
+            return make_turbo_curve(4560, 4565, spec["lc_0_85"]) if is_turbo else make_bal_curve(4560, spec["lc_0_85"])
+    elif soc == "strategy_soc_range_high":
+        if pname == "strategy_temp_normal_high":
+            return make_turbo_curve(4560, 4565, spec["n_85_95"]) if is_turbo else make_bal_curve(4560, spec["n_85_95"])
+        if pname == "strategy_temp_normal_low":
+            return make_turbo_curve(4565, 4570, spec["n_85_95"]) if is_turbo else make_bal_curve(4565, spec["n_85_95"])
+        if pname == "strategy_temp_little_cool":
+            return make_turbo_curve(4560, 4565, spec["lc_85_95"]) if is_turbo else make_bal_curve(4560, spec["lc_85_95"])
     return None
 
 
@@ -267,7 +219,7 @@ def replacement_for(stack, pname):
             return STOCK_HIGH_CURRENT
         return None
     if "pps_charge_oplus_strategy" in stack:
-        return strategy_curve_for("bal", stack[-1], pname)
+        return strategy_curve_for("bal_55", stack[-1], pname)
     if ("pps_oplus_lcf_strategy" in stack or "pps_third_lcf_strategy" in stack) and stack[-1] == "strategy_temp_range_curves":
         if pname == "strategy_temp_range_t4":
             return LCF_SILICON1_T4
@@ -302,12 +254,12 @@ def rebuild_fdt(blob: bytes) -> tuple[bytes, int, int]:
     pos = off_struct
     end_struct = off_struct + sz_struct
     out_struct = bytearray()
-    turbo_clone = bytearray()
+    extra_clones = {}
     capturing_oplus = False
-    skipping_existing_turbo = False
+    skipping_node = None
     stack = []
     patched_main = 0
-    patched_turbo = 0
+    patched_extra = 0
 
     while pos < end_struct:
         tok = struct.unpack_from(">I", blob, pos)[0]
@@ -319,40 +271,45 @@ def rebuild_fdt(blob: bytes) -> tuple[bytes, int, int]:
             pos = align4(nul + 1)
             stack.append(name)
 
-            # Strip any previously generated turbo node so the script is 100% idempotent
-            if name == "pps_charge_turbo_strategy":
-                skipping_existing_turbo = True
+            # Strip any previously generated extra strategy nodes so the script is 100% idempotent
+            if skipping_node is None and name in EXTRA_NODE_NAMES:
+                skipping_node = name
                 continue
-            if skipping_existing_turbo:
+            if skipping_node is not None:
                 continue
 
             emit_node_begin(out_struct, name)
             if name == "pps_charge_oplus_strategy":
                 capturing_oplus = True
-                turbo_clone = bytearray()
-                emit_node_begin(turbo_clone, "pps_charge_turbo_strategy")
+                extra_clones = {}
+                for node_name, _ in EXTRA_STRATEGY_NODES:
+                    buf = bytearray()
+                    emit_node_begin(buf, node_name)
+                    extra_clones[node_name] = buf
             elif capturing_oplus:
-                emit_node_begin(turbo_clone, name)
+                for buf in extra_clones.values():
+                    emit_node_begin(buf, name)
         elif tok == FDT_END_NODE:
             popped = stack.pop()
-            if skipping_existing_turbo:
-                if popped == "pps_charge_turbo_strategy":
-                    skipping_existing_turbo = False
+            if skipping_node is not None:
+                if popped == skipping_node:
+                    skipping_node = None
                 continue
 
             out_struct += struct.pack(">I", FDT_END_NODE)
             if capturing_oplus:
-                turbo_clone += struct.pack(">I", FDT_END_NODE)
+                for buf in extra_clones.values():
+                    buf += struct.pack(">I", FDT_END_NODE)
                 if popped == "pps_charge_oplus_strategy":
                     capturing_oplus = False
-                    # Emit pps_charge_turbo_strategy right after pps_charge_oplus_strategy
-                    out_struct += turbo_clone
+                    for node_name, _ in EXTRA_STRATEGY_NODES:
+                        out_struct += extra_clones[node_name]
         elif tok == FDT_PROP:
             plen, nameoff = struct.unpack_from(">2I", blob, pos)
             pos += 8
             pdata = blob[pos:pos + plen]
             pos = align4(pos + plen)
-            if skipping_existing_turbo:
+            if skipping_node is not None:
                 continue
 
             pnul = strings.index(b"\x00", nameoff)
@@ -364,13 +321,14 @@ def rebuild_fdt(blob: bytes) -> tuple[bytes, int, int]:
             emit_prop(out_struct, nameoff, main_data)
 
             if capturing_oplus:
-                trepl = strategy_curve_for("turbo", stack[-1], pname)
-                turbo_data = pdata if trepl is None else trepl
-                if trepl is not None:
-                    patched_turbo += 1
-                emit_prop(turbo_clone, nameoff, turbo_data)
+                for node_name, tier_key in EXTRA_STRATEGY_NODES:
+                    erepl = strategy_curve_for(tier_key, stack[-1], pname)
+                    edata = pdata if erepl is None else erepl
+                    if erepl is not None:
+                        patched_extra += 1
+                    emit_prop(extra_clones[node_name], nameoff, edata)
         elif tok == FDT_NOP:
-            if not skipping_existing_turbo:
+            if skipping_node is None:
                 out_struct += struct.pack(">I", FDT_NOP)
         elif tok == FDT_END:
             out_struct += struct.pack(">I", FDT_END)
@@ -400,17 +358,18 @@ def rebuild_fdt(blob: bytes) -> tuple[bytes, int, int]:
         new_sz_strings,
         new_sz_struct,
     )
-    return header + rsvmap + bytes(out_struct) + strings + tail_pad, patched_main, patched_turbo
+    return header + rsvmap + bytes(out_struct) + strings + tail_pad, patched_main, patched_extra
 
 
 def main():
     dtb = Path(__file__).resolve().parent / "runtime-live-pps55.dtb"
     orig = dtb.read_bytes()
-    rebuilt, patched_main, patched_turbo = rebuild_fdt(orig)
-    assert patched_main == 26, f"Expected 26 main tuned props (3 full + 1 high_curr + 18 bal + 4 LCF), got {patched_main}"
-    assert patched_turbo == 18, f"Expected 18 turbo tuned curves, got {patched_turbo}"
+    rebuilt, patched_main, patched_extra = rebuild_fdt(orig)
+    assert patched_main == 26, f"Expected 26 main tuned props (3 full + 1 high_curr + 18 bal_55 + 4 LCF), got {patched_main}"
+    expected_extra = 18 * len(EXTRA_STRATEGY_NODES)
+    assert patched_extra == expected_extra, f"Expected {expected_extra} extra tier curves, got {patched_extra}"
     dtb.write_bytes(rebuilt)
-    print(f"Tuned {dtb.name}: {len(orig)} -> {len(rebuilt)} bytes (main={patched_main}, turbo={patched_turbo})")
+    print(f"Tuned {dtb.name}: {len(orig)} -> {len(rebuilt)} bytes (main={patched_main}, extra={patched_extra}, nodes={len(EXTRA_STRATEGY_NODES)})")
 
 
 if __name__ == "__main__":

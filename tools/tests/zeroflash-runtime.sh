@@ -56,17 +56,21 @@ set -euo pipefail
 printf '%s\n' "$*" > "$ZEROFLASH_INSMOD_LOG"
 PARAMS="$ZEROFLASH_SYSFS_ROOT/module/pjx110_pps_runtime/parameters"
 mkdir -p "$PARAMS"
-profile=33; pps_first=0; boost=0
+profile=33; pps_first=0; boost=0; ko_source=0
 for arg in "$@"; do
   case "$arg" in
     profile=*) profile="${arg#profile=}" ;;
     pps_first=*) pps_first="${arg#pps_first=}" ;;
     boost=*) boost="${arg#boost=}" ;;
+    ko_source=*) ko_source="${arg#ko_source=}" ;;
   esac
 done
 printf '%s\n' "$profile" > "$PARAMS/profile"
 printf '%s\n' "$pps_first" > "$PARAMS/pps_first"
 printf '%s\n' "$boost" > "$PARAMS/boost"
+printf '%s\n' "$ko_source" > "$PARAMS/ko_source"
+printf '4\n' > "$PARAMS/ko_rev"
+printf '1\n' > "$PARAMS/turbo_ready"
 if [ "$profile" = 0 ]; then
   printf '0\n' > "$PARAMS/active_boost"
   printf '4470\n' > "$PARAMS/pps_full_vbat_now"
@@ -90,6 +94,10 @@ run_zf() {
   ZEROFLASH_INSMOD_LOG="$INSMOD_LOG" \
   ZEROFLASH_SKIP_ROOT_CHECK=1 \
   ZEROFLASH_SKIP_BOOT_SLEEP=1 \
+  ZEROFLASH_DEFERRED_FILE="$WORK/boot_deferred" \
+  ZEROFLASH_WATCH_LOCK="$WORK/boot_watch.lock" \
+  ZEROFLASH_FAKE_FAST_CHG="${ZEROFLASH_FAKE_FAST_CHG:-0}" \
+  ZEROFLASH_NO_BG_WATCH="${ZEROFLASH_NO_BG_WATCH:-1}" \
   sh "$MOD/bin/zeroflash_control.sh" "$@"
 }
 
@@ -112,7 +120,13 @@ assert_contains "$out" "active_profile=55" "profile 55"
 assert_contains "$out" "active_boost=1" "boost active"
 assert_contains "$out" "pps_full_vbat=4575" "boost vbat 4575"
 assert_contains "$out" "boot_apply=1" "boot apply persisted"
+assert_contains "$out" "ko_loaded_source=ksu" "ksu origin tagged"
+assert_contains "$out" "ko_loaded_rev=4" "ko_rev=4 reported"
+assert_contains "$out" "ko_is_latest=1" "ko is latest"
+assert_contains "$out" "ko_channel_match=1" "ko matches ksu channel"
+assert_contains "$out" "ko_need_reboot=0" "no reboot needed for latest ksu ko"
 insmod_args="$(cat "$INSMOD_LOG")"
+assert_contains "$insmod_args" "ko_source=1" "insmod passes ko_source=1"
 assert_contains "$insmod_args" "cpa_curr_off=776" "insmod F400 cpa_curr_off"
 assert_contains "$insmod_args" "cpa_prio_off=812" "insmod F400 cpa_prio_off"
 assert_contains "$insmod_args" "cpa_stride=16" "insmod F400 cpa_stride"
@@ -246,4 +260,58 @@ out="$(run_zf restore)"
 assert_contains "$out" "result=restored" "restore ok"
 [ ! -e "$STATE/zeroflash.conf" ] || fail "restore should remove conf"
 
-echo "PASS: zeroflash-runtime.sh (all 12 multi-firmware scenarios)"
+# 13. Cross-channel APK .ko (ko_source=2) & legacy r1/r2 .ko trigger ko_need_reboot=1
+mkdir -p "$SYS/module/pjx110_pps_runtime/parameters"
+printf '55\n' > "$SYS/module/pjx110_pps_runtime/parameters/profile"
+printf '2\n' > "$SYS/module/pjx110_pps_runtime/parameters/status"
+printf '2\n' > "$SYS/module/pjx110_pps_runtime/parameters/ko_source"
+printf '4\n' > "$SYS/module/pjx110_pps_runtime/parameters/ko_rev"
+printf '1\n' > "$SYS/module/pjx110_pps_runtime/parameters/turbo_ready"
+out="$(run_zf status)"
+assert_contains "$out" "ko_loaded_source=apk" "detects apk ko source"
+assert_contains "$out" "ko_is_latest=1" "apk r4 is latest"
+assert_contains "$out" "ko_channel_match=0" "apk ko mismatches ksu channel"
+assert_contains "$out" "ko_need_reboot=1" "cross-channel ko requires reboot"
+
+printf '1\n' > "$SYS/module/pjx110_pps_runtime/parameters/ko_source"
+printf '3\n' > "$SYS/module/pjx110_pps_runtime/parameters/ko_rev"
+out="$(run_zf status)"
+assert_contains "$out" "ko_loaded_rev=3" "detects outdated r3 rev"
+assert_contains "$out" "ko_expected_rev=4" "reports expected r4 rev"
+assert_contains "$out" "ko_is_latest=0" "r3 flagged outdated against r4"
+assert_contains "$out" "ko_need_reboot=1" "r3 requires reboot for r4"
+
+rm -f "$SYS/module/pjx110_pps_runtime/parameters/ko_source" "$SYS/module/pjx110_pps_runtime/parameters/ko_rev"
+out="$(run_zf status)"
+assert_contains "$out" "ko_loaded_source=legacy" "detects legacy r2 source"
+assert_contains "$out" "ko_loaded_rev=2" "detects legacy r2 rev"
+assert_contains "$out" "ko_is_latest=0" "legacy r2 not latest"
+assert_contains "$out" "ko_need_reboot=1" "legacy r2 requires reboot"
+
+rm -f "$SYS/module/pjx110_pps_runtime/parameters/turbo_ready"
+out="$(run_zf status)"
+assert_contains "$out" "ko_loaded_rev=1" "detects legacy r1 rev"
+assert_contains "$out" "ko_is_latest=0" "legacy r1 not latest"
+assert_contains "$out" "ko_need_reboot=1" "legacy r1 requires reboot"
+
+# 14. Boot while fast-charging defers cleanly (no fuse!) and boot_watch auto-applies after unplug
+rm -rf "$SYS/module" "$WORK/boot_deferred" "$WORK/boot_watch.lock"
+printf 'format=1\nprofile=55\nboot_apply=1\npps_first=1\nboost=2\n' > "$STATE/zeroflash.conf"
+out="$(ZEROFLASH_FAKE_FAST_CHG=1 run_zf boot)"
+assert_contains "$out" "result=deferred" "fast-charging boot defers cleanly"
+assert_contains "$out" "loaded=0" "fast-charging boot does not insmod"
+assert_contains "$out" "boot_deferred=1" "status reports boot_deferred=1"
+assert_contains "$out" "55W · 极速" "deferred reason includes configured tier"
+[ ! -e "$STATE/zeroflash.fuse" ] || fail "fast-charging boot must NOT trip fuse"
+[ ! -e "$STATE/zeroflash.pending" ] || fail "fast-charging boot must NOT leave pending marker"
+
+# Simulate charger unplug -> boot_watch runs, auto-applies 55W turbo, clears deferred marker
+out="$(ZEROFLASH_FAKE_FAST_CHG=0 ZEROFLASH_WATCH_SETTLE=0 ZEROFLASH_WATCH_INTERVAL=1 ZEROFLASH_WATCH_MAX_LOOPS=3 run_zf boot_watch)"
+out="$(run_zf status)"
+assert_contains "$out" "loaded=1" "boot_watch auto-loaded module after unplug"
+assert_contains "$out" "active_profile=55" "boot_watch applied 55W"
+assert_contains "$out" "active_boost=2" "boot_watch applied turbo"
+assert_contains "$out" "boot_deferred=0" "boot_deferred cleared after auto-apply"
+[ ! -e "$WORK/boot_deferred" ] || fail "deferred marker file should be removed"
+
+echo "PASS: zeroflash-runtime.sh (all 14 multi-firmware, ko-origin & boot-charging scenarios)"

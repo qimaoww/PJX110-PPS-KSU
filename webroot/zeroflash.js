@@ -33,6 +33,15 @@ export function zeroflashState(data) {
   const matchedFamily = data.matched_family || '';
   const matchedFirmware = data.matched_firmware || '';
   const hardwareTested = data.hardware_tested === '1';
+  const koLoadedSource = data.ko_loaded_source || (loaded ? 'legacy' : 'none');
+  const koLoadedRev = Number(data.ko_loaded_rev || '0') || 0;
+  const koExpectedRev = Number(data.ko_expected_rev || '3') || 3;
+  const koIsLatest = data.ko_is_latest !== '0';
+  const koChannelMatch = data.ko_channel_match !== '0';
+  const koNeedReboot = ok && loaded && data.ko_need_reboot === '1';
+  const koRebootReason = data.ko_reboot_reason || '';
+  const bootDeferred = ok && !loaded && data.boot_deferred === '1';
+  const bootDeferredReason = data.boot_deferred_reason || '';
   return {
     valid: ok || dtboActive || incompatible,
     ok,
@@ -53,8 +62,33 @@ export function zeroflashState(data) {
     matchedFamily,
     matchedFirmware,
     hardwareTested,
+    koLoadedSource,
+    koLoadedRev,
+    koExpectedRev,
+    koIsLatest,
+    koChannelMatch,
+    koNeedReboot,
+    koRebootReason,
+    bootDeferred,
+    bootDeferredReason,
     message: data.message || '',
   };
+}
+
+export function zeroflashKoLabel(st) {
+  if (!st || !st.ok) return '—';
+  const exp = st.koExpectedRev || 3;
+  if (!st.loaded) return `未加载 · KSU 最新就绪 (r${exp})`;
+  const srcText = st.koLoadedSource === 'ksu' ? 'KSU 模块'
+    : st.koLoadedSource === 'apk' ? 'APK 内置'
+    : '旧版未标记';
+  if (!st.koIsLatest) {
+    return `${srcText} · 非最新 (r${st.koLoadedRev || '?'} / 最新 r${exp}) · 需重启`;
+  }
+  if (!st.koChannelMatch) {
+    return `${srcText} (r${st.koLoadedRev}) · 需重启切回 KSU`;
+  }
+  return `${srcText} · 最新 (r${st.koLoadedRev})`;
 }
 
 export function zeroflashBoostLabel(level) {
@@ -122,6 +156,9 @@ export function mountZeroflash({busy, setBusy}) {
       if (state.fused) {
         setText('zfStatus', '已熔断');
         setProp('zfStatus', 'className', 'chip bad');
+      } else if (state.bootDeferred) {
+        setText('zfStatus', '待拔线自启');
+        setProp('zfStatus', 'className', 'chip warn');
       } else if (state.activeProfile === '55' || state.activeProfile === '33') {
         setText('zfStatus', label);
         setProp('zfStatus', 'className', 'chip good');
@@ -164,10 +201,30 @@ export function mountZeroflash({busy, setBusy}) {
       fuseBtn.disabled = waiting;
     }
 
+    const koNode = $('zfKoStatus');
+    if (koNode) {
+      setText('zfKoStatus', zeroflashKoLabel(state));
+      koNode.className = !state.ok || !state.loaded ? ''
+        : !state.koIsLatest ? 'ko-bad'
+        : !state.koChannelMatch ? 'ko-warn'
+        : 'ko-good';
+    }
+    const rebBanner = $('zfRebootBanner');
+    if (rebBanner) {
+      rebBanner.hidden = !state.koNeedReboot;
+      rebBanner.classList.toggle('danger', !state.koIsLatest);
+      if (state.koNeedReboot) {
+        setText('zfRebootText', state.koRebootReason || '内核内存驱动非最新或来源不匹配，请重启手机生效');
+      }
+    }
+    const rebBtn = $('zfRebootBtn');
+    if (rebBtn) rebBtn.disabled = waiting;
+
     const hint = notice || (state.dtboActive ? state.message
       : state.incompatible ? state.message
       : !state.ok ? (state.message || '状态不可读，请刷新。')
       : state.fused ? '上次开机加载未完成，已自动熔断并关闭开机自启。'
+      : state.bootDeferred ? (state.bootDeferredReason || '开机时正在快充，拔线后将自动启用动态模式。')
       : !state.configValid ? '配置异常，重新切换即可修复。'
       : '');
     setText('zfHint', hint);
@@ -299,6 +356,30 @@ export function mountZeroflash({busy, setBusy}) {
     );
   });
   $('zfClearFuseBtn')?.addEventListener('click', () => { void clearFuse(); });
+  $('zfRebootBtn')?.addEventListener('click', () => {
+    const dlg = $('zfRebootDialog');
+    if (!dlg) return;
+    setText('zfRebootDialogText', state.koRebootReason
+      ? `${state.koRebootReason}。确认立即重启手机？`
+      : '重启后内核将加载最新 KSU 驱动，确认立即重启手机？');
+    dlg.showModal();
+  });
+  $('zfRebootCancelBtn')?.addEventListener('click', () => { $('zfRebootDialog')?.close(); });
+  $('zfRebootDialog')?.addEventListener('click', event => {
+    const dlg = $('zfRebootDialog');
+    if (event.target === dlg) dlg.close();
+  });
+  $('zfRebootConfirmBtn')?.addEventListener('click', async () => {
+    $('zfRebootDialog')?.close();
+    notice = '正在重启手机…';
+    render();
+    try {
+      await exec('sync; /system/bin/svc power reboot 2>/dev/null || /system/bin/reboot');
+    } catch (error) {
+      notice = `重启失败：${String(error.message || error)}`;
+      render();
+    }
+  });
 
   render();
   return {refresh, render};

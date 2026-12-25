@@ -242,6 +242,25 @@ button:disabled:not(.selected, .requested) { opacity: .48; }
 .switch-input:checked::after { transform: translateX(19px); }
 .switch-input:disabled { opacity: .6; }
 #zfClearFuseBtn { align-self: flex-start; flex: 0 0 auto; }
+.zf-reboot-banner {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 14px;
+  background: var(--boost-bg); border: 1px solid var(--boost-stroke); color: var(--boost-ink);
+  font-size: 12.5px; line-height: 1.45; font-weight: 600;
+}
+.zf-reboot-banner.danger {
+  background: var(--turbo-bg); border-color: var(--turbo-stroke); color: var(--turbo-ink);
+}
+.zf-reboot-banner span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.zf-reboot-btn {
+  flex: none; padding: 0 12px; min-height: 32px; border-radius: 9px;
+  background: var(--boost-switch); color: white; font-size: 12px; font-weight: 650;
+}
+.zf-reboot-banner.danger .zf-reboot-btn { background: var(--turbo-accent); }
+#zfRebootConfirmBtn { background: var(--turbo-accent); color: white; }
+.ko-good { color: var(--green); }
+.ko-warn { color: var(--amber); }
+.ko-bad { color: var(--danger); }
 
 /* UFCS changes are immediate and independent of the DTBO profile. */
 .ufcs-card .heading { margin-bottom: 9px; }

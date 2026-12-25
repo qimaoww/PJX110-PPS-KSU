@@ -93,11 +93,13 @@ _Static_assert(sizeof(struct raw_kernel_param) == 40, "parameter size");
 		.perm = 0644, .level = -1, .arg = &var \
 	}
 
-/* Control parameters */
+/* Control & identity parameters */
 PARAM_RO(activate);
 PARAM_RW(profile, profile_param_ops);
 PARAM_RW(pps_first, pps_first_param_ops);
 PARAM_RW(boost, boost_param_ops);
+PARAM_RO(ko_source);
+PARAM_RO(ko_rev);
 
 /* Verified per-firmware struct offset parameters */
 PARAM_RO(cpa_curr_off);
@@ -121,6 +123,9 @@ PARAM_RO(pps_full_vbat_now);
 PARAM_RO(led_filter_registered);
 PARAM_RO(turbo_ready);
 PARAM_RO(high_curr_verified);
+PARAM_RO(adaptive_tiers_ready);
+PARAM_RO(active_tier);
+PARAM_RO(last_base_curr_ma);
 PARAM_RO(status);
 PARAM_RO(failure_code);
 PARAM_RO(module_pinned);
@@ -157,6 +162,7 @@ static const struct version_info versions[] = { ACTIVATION_PROFILE_VERSIONS };
 
 INFO(vermagic, "vermagic=" ACTIVATION_PROFILE_VERMAGIC);
 INFO(name, "name=pjx110_pps_runtime");
+INFO(version, "version=4");
 INFO(license, "license=GPL");
 INFO(description, "description=PJX110 universal ColorOS 15/16/17 zero-flash hot-switch PPS (0/33/55W + boost)");
 INFO(depends, "depends=");
@@ -164,6 +170,8 @@ INFO(parm1, "parm=activate:0=read-only preflight, 1=activate zero-flash hot-swit
 INFO(parm2, "parm=profile:0=stock, 33=33W PPS, 55=55W PPS (writable live hot-switch)");
 INFO(parm3, "parm=pps_first:0=UFCS/VOOC->PPS->PD, 1=PPS->UFCS/VOOC->PD (writable live hot-switch)");
 INFO(parm4, "parm=boost:0=stock, 1=balanced silicon_1 boost, 2=turbo max-speed (writable live hot-switch)");
+INFO(parm5, "parm=ko_source:0=unspecified, 1=ksu module, 2=onepps apk (read-only origin tag)");
+INFO(parm6, "parm=ko_rev:monotonic kernel module revision (read-only)");
 
 __asm__(".pushsection .plt,\"ax\",@progbits\n.balign 16\n.byte 0\n.popsection\n"
 	".pushsection .init.plt,\"ax\",@progbits\n.balign 16\n.byte 0\n.popsection\n"

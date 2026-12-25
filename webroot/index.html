@@ -66,6 +66,10 @@
       </h2>
       <span class="chip" id="zfStatus" role="status">读取中</span>
     </div>
+    <div class="zf-reboot-banner" id="zfRebootBanner" role="alert" hidden>
+      <span id="zfRebootText">内核驱动非最新，请重启手机生效</span>
+      <button class="zf-reboot-btn" id="zfRebootBtn" type="button">立即重启</button>
+    </div>
     <div class="profiles" role="group" aria-label="动态模式档位" aria-describedby="zfHint">
       <button class="profile" id="zfStockBtn" disabled><span class="name">原厂</span></button>
       <button class="profile" id="zfPps33Btn" disabled><span class="name">33W</span><span class="meta">11 V / 3 A</span></button>
@@ -146,7 +150,8 @@
       <div class="kv"><span>Bootloader（参考）</span><code id="bootState">—</code></div>
       <div class="kv"><span>Root 连接</span><code id="bridgeStatus">—</code></div>
       <div class="kv"><span>动态模式状态</span><code id="zfLabel">—</code></div>
-      <div class="kv"><span>模块版本</span><code>v1.3.0</code></div>
+      <div class="kv"><span>内核驱动 (.ko)</span><code id="zfKoStatus">—</code></div>
+      <div class="kv"><span>模块版本</span><code>v1.3.0-rc9</code></div>
       <h3>充电测量</h3>
       <div class="kv"><span>Cell 1 / Cell 2</span><code id="cells">—</code></div>
       <div class="kv"><span>Cell 来源</span><code id="cellSource">—</code></div>
@@ -211,6 +216,16 @@ sh /data/adb/PJX110_PPS_KSU/rescue/restore_stock.sh restore last</pre>
     <p>开启“重启后保持关闭”，下次开机自动关闭 UFCS。关掉主开关可恢复系统默认。</p>
     <button autofocus>知道了</button>
   </form>
+</dialog>
+<dialog id="zfRebootDialog" aria-labelledby="zfRebootDialogTitle" aria-describedby="zfRebootDialogText">
+  <div class="dialog-inner">
+    <h2 id="zfRebootDialogTitle">立即重启</h2>
+    <p id="zfRebootDialogText">重启后内核将加载最新驱动并切换至当前通道。</p>
+    <div class="dialog-actions">
+      <button id="zfRebootCancelBtn" type="button" autofocus>稍后</button>
+      <button id="zfRebootConfirmBtn" type="button">立即重启</button>
+    </div>
+  </div>
 </dialog>
 <script type="module" src="./app.js"></script>
 </body>

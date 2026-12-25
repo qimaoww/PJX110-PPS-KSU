@@ -57,6 +57,14 @@ typedef unsigned long long u64;
 
 #define PPS_BOOST_VOTER_NAME     "PPS_BOOST_VOTER"
 
+/* Adaptive PPS taper-curve tiers (matched at plug-in via BASE_MAX_VOTER) */
+#define PPS_TIER_55              0
+#define PPS_TIER_49              1
+#define PPS_TIER_45              2
+#define PPS_TIER_33              3
+#define PPS_TIER_30              4
+#define PPS_TIER_COUNT           5
+
 #define KERN_INFO "\001" "6"
 #define KERN_ERR  "\001" "3"
 
@@ -137,11 +145,13 @@ extern void *of_platform_device_create(struct device_node *, const char *, struc
 extern void put_device(struct device *);
 extern char __this_module;
 
-/* Module parameters: controls */
+/* Module parameters: controls & origin/version identity */
 int activate = 0;
 int profile = 33;          /* writable hot-switch: 0 (stock), 33 (33W), 55 (55W) */
 int pps_first = 0;         /* 0=UFCS/VOOC->PPS->PD, 1=PPS->UFCS/VOOC->PD */
 int boost = 0;             /* writable hot-switch: 0=stock, 1=balanced silicon_1 boost, 2=turbo max-speed */
+int ko_source = 0;         /* load origin tag: 0=unspecified, 1=ksu module, 2=onepps apk */
+int ko_rev = 4;            /* baked-in monotonic build revision (r4: adaptive non-55W tiers + boot-limit bypass + bal thermal) */
 
 /* Module parameters: verified per-firmware struct offsets (defaults: PJX110_16.0.2.400) */
 int cpa_curr_off   = 0x308;
@@ -190,6 +200,9 @@ int pps_full_vbat_now = 0;
 int led_filter_registered = 0;
 int turbo_ready = 0;
 int high_curr_verified = 0;
+int adaptive_tiers_ready = 0;
+int active_tier = 0;
+int last_base_curr_ma = 0;
 
 /* Writable persistent FDT buffer (of_fdt_unflatten_tree points property values into it) */
 static unsigned char fdt_work_buf[sizeof(pps55_fdt_payload)] __attribute__((aligned(8)));
@@ -230,6 +243,8 @@ static u8 *g_pps_chip;
 static void *g_orig_oplus_strategy;
 static void *g_orig_third_strategy;
 static void *g_turbo_strategy;
+static void *g_bal_tier_strat[PPS_TIER_COUNT];
+static void *g_turbo_tier_strat[PPS_TIER_COUNT];
 static volatile u32 *g_high_curr_ptr;
 static u32 g_orig_third_cool_sw;
 static u32 g_orig_third_norm_sw;
@@ -432,9 +447,50 @@ static void dump_cpa_state(const char *tag, u8 *cpa)
 	}
 }
 
+static int select_tier_for_curr(int ma, int current_profile)
+{
+	if (ma <= 0)
+		return (current_profile == 33) ? PPS_TIER_33 : PPS_TIER_55;
+	if (ma > 4550)
+		return PPS_TIER_55;
+	if (ma > 4150)
+		return PPS_TIER_49;
+	if (ma > 3400)
+		return PPS_TIER_45;
+	if (ma > 2800)
+		return PPS_TIER_33;
+	return PPS_TIER_30;
+}
+
+static void *strategy_for_boost_tier(int eff_boost, int tier)
+{
+	void *s;
+
+	if (tier < 0 || tier >= PPS_TIER_COUNT)
+		tier = PPS_TIER_55;
+	if (eff_boost == 2) {
+		s = g_turbo_tier_strat[tier];
+		if (s)
+			return s;
+		if (g_turbo_strategy)
+			return g_turbo_strategy;
+	}
+	if (eff_boost >= 1) {
+		s = g_bal_tier_strat[tier];
+		if (s)
+			return s;
+		return g_orig_oplus_strategy;
+	}
+	return g_orig_third_strategy;
+}
+
 /*
  * Official OPLUS votable check_func callback registered on PPS_CURR.
- *  - boost=1 (balanced): rejects LED_ON_VOTER (-500 mA bright-screen throttle)
+ *  - BASE_MAX_VOTER: observes exact negotiated adapter current before monitor_work
+ *    starts and installs the matching adaptive tier curve (55/49/45/33/30W) so
+ *    non-55W chargers drop current within 2.5s instead of stalling and tripping
+ *    premature CHG_FULL_VOTER exit into 2.8W trickle. Always allows BASE_MAX_VOTER.
+ *  - boost=1 (balanced): rejects LED_ON_VOTER (-500 mA) & ADAPTER_MAX_POWER (-1000 mA boot throttle)
  *  - boost=2 (turbo):    also rejects LIMIT_FCL_VOTER (premature -60/-20 mV pre-throttle)
  * Hardware thermal (BATT_TEMP), BTB over-temp, IBAT over-current, and STEP_VOTER remain intact.
  * Unvoting (state == 0) is always permitted.
@@ -445,11 +501,28 @@ int pps_boost_curr_filter(struct votable *votable, void *data,
 {
 	(void)votable;
 	(void)data;
-	(void)val;
 	(void)step;
-	if (!state || active_boost <= 0)
+	if (!state)
+		return 0;
+
+	if (str_eq(client_str, "BASE_MAX_VOTER") && val > 0) {
+		last_base_curr_ma = val;
+		if (active_boost > 0 && pps_chip_verified && g_pps_chip) {
+			int tier = select_tier_for_curr(val, active_profile);
+			void *chosen = strategy_for_boost_tier(active_boost, tier);
+			if (chosen) {
+				*(void * volatile *)(g_pps_chip + pps_ostrat_off + 8) = chosen;
+				active_tier = tier;
+			}
+		}
+		return 0;
+	}
+
+	if (active_boost <= 0)
 		return 0;
 	if (str_eq(client_str, "LED_ON_VOTER"))
+		return -EINVAL;
+	if (str_eq(client_str, "ADAPTER_MAX_POWER"))
 		return -EINVAL;
 	if (active_boost >= 2 && str_eq(client_str, "LIMIT_FCL_VOTER"))
 		return -EINVAL;
@@ -496,6 +569,8 @@ static int ensure_pps_chip_verified(void)
 	g_pps_chip = chip;
 	g_orig_oplus_strategy = oplus_strat;
 	g_orig_third_strategy = third_strat;
+	g_bal_tier_strat[PPS_TIER_55] = oplus_strat;
+	g_turbo_tier_strat[PPS_TIER_55] = g_turbo_strategy;
 	g_oplus_cool_sw = o_cool;
 	g_oplus_norm_sw = o_norm;
 	g_oplus_norm_hw = o_hw;
@@ -524,6 +599,7 @@ static int ensure_pps_chip_verified(void)
 static int apply_boost_state(int want_boost, int current_profile)
 {
 	int effective = (current_profile != 0 && (want_boost == 1 || want_boost == 2)) ? want_boost : 0;
+	int init_tier = (current_profile == 33) ? PPS_TIER_33 : PPS_TIER_55;
 	s32 curr;
 
 	if (effective == 2 && !g_turbo_strategy)
@@ -545,17 +621,19 @@ static int apply_boost_state(int want_boost, int current_profile)
 
 	if (effective >= 1) {
 		*(void * volatile *)(g_pps_chip + pps_ostrat_off + 8) =
-			(effective == 2) ? g_turbo_strategy : g_orig_oplus_strategy;
+			strategy_for_boost_tier(effective, init_tier);
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 16) = g_oplus_cool_sw;
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 20) = g_oplus_norm_sw;
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 24) = g_oplus_norm_hw;
 		pps_full_vbat_now = (int)g_oplus_norm_sw;
+		active_tier = init_tier;
 	} else {
 		*(void * volatile *)(g_pps_chip + pps_ostrat_off + 8) = g_orig_third_strategy;
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 16) = g_orig_third_cool_sw;
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 20) = g_orig_third_norm_sw;
 		*(volatile u32 *)(g_pps_chip + pps_fo_off + 24) = g_orig_third_norm_hw;
 		pps_full_vbat_now = (int)g_orig_third_norm_sw;
+		active_tier = 0;
 	}
 
 	if (g_high_curr_ptr) {
@@ -569,6 +647,15 @@ static int apply_boost_state(int want_boost, int current_profile)
 			g_high_curr_ptr[3] = 3500U;
 			g_high_curr_ptr[4] = 4000U;
 			g_high_curr_ptr[5] = 4500U;
+		} else if (effective == 1) {
+			/* Smooth intermediate 41-43C thermal table for balanced mode: avoids 3000/2000 mA
+			 * cliff on 49W/45W/33W chargers while keeping 44C+ warm protection 100% stock */
+			g_high_curr_ptr[0] = 4000U;
+			g_high_curr_ptr[1] = 3500U;
+			g_high_curr_ptr[2] = 2500U;
+			g_high_curr_ptr[3] = 3000U;
+			g_high_curr_ptr[4] = 3500U;
+			g_high_curr_ptr[5] = 4000U;
 		} else {
 			g_high_curr_ptr[0] = 3000U;
 			g_high_curr_ptr[1] = 3000U;
@@ -591,14 +678,16 @@ static int apply_boost_state(int want_boost, int current_profile)
 		}
 		if (!g_pps_curr_votable && g_fn_find_votable)
 			g_pps_curr_votable = guarded_find_votable(g_fn_find_votable, "PPS_CURR");
-		if (effective >= 1 && g_pps_curr_votable)
+		if (effective >= 1 && g_pps_curr_votable) {
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "LED_ON_VOTER", 0, 0, 0);
+			guarded_vote(g_fn_vote, g_pps_curr_votable, "ADAPTER_MAX_POWER", 0, 0, 0);
+		}
 		if (effective >= 2 && g_pps_curr_votable)
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "LIMIT_FCL_VOTER", 0, 0, 0);
 	}
 
-	_printk(KERN_INFO "PJX110_PPS_RUNTIME: boost=%d (effective=%d, full_vbat=%d mV, led_filter=%d, turbo=%d, hc=%d)\n",
-		want_boost, effective, pps_full_vbat_now, led_filter_registered, turbo_ready, high_curr_verified);
+	_printk(KERN_INFO "PJX110_PPS_RUNTIME: boost=%d (effective=%d, tier=%d, full_vbat=%d mV, led_filter=%d, turbo=%d, tiers=%d, hc=%d)\n",
+		want_boost, effective, active_tier, pps_full_vbat_now, led_filter_registered, turbo_ready, adaptive_tiers_ready, high_curr_verified);
 	return 0;
 }
 
@@ -1401,15 +1490,50 @@ static int activate_runtime(const struct runtime_syms *s)
 		}
 	}
 
-	/* Allocate optional turbo strategy (boost=2) from embedded DT child node */
-	if (g_fn_strategy_alloc_by_node && !g_turbo_strategy) {
-		struct device_node *node_turbo = child(node_pps_charge, "pps_charge_turbo_strategy");
-		if (node_turbo) {
-			void *strat = guarded_strategy_alloc_by_node(
-				g_fn_strategy_alloc_by_node, "pps_ufcs_curve", node_turbo);
-			if (strat && (u64)strat < (u64)(-4095LL)) {
-				g_turbo_strategy = strat;
-				turbo_ready = 1;
+	/* Allocate optional turbo strategy (boost=2) and adaptive non-55W tier strategies */
+	if (g_fn_strategy_alloc_by_node) {
+		static const char *const bal_tier_names[PPS_TIER_COUNT] = {
+			NULL,
+			"pps_charge_bal_49_strategy",
+			"pps_charge_bal_45_strategy",
+			"pps_charge_bal_33_strategy",
+			"pps_charge_bal_30_strategy",
+		};
+		static const char *const turbo_tier_names[PPS_TIER_COUNT] = {
+			"pps_charge_turbo_strategy",
+			"pps_charge_turbo_49_strategy",
+			"pps_charge_turbo_45_strategy",
+			"pps_charge_turbo_33_strategy",
+			"pps_charge_turbo_30_strategy",
+		};
+		int t;
+		for (t = 0; t < PPS_TIER_COUNT; ++t) {
+			if (turbo_tier_names[t] && !g_turbo_tier_strat[t]) {
+				struct device_node *tn = child(node_pps_charge, turbo_tier_names[t]);
+				if (tn) {
+					void *st = guarded_strategy_alloc_by_node(
+						g_fn_strategy_alloc_by_node, "pps_ufcs_curve", tn);
+					if (st && (u64)st < (u64)(-4095LL)) {
+						g_turbo_tier_strat[t] = st;
+						if (t == PPS_TIER_55) {
+							g_turbo_strategy = st;
+							turbo_ready = 1;
+						} else {
+							++adaptive_tiers_ready;
+						}
+					}
+				}
+			}
+			if (bal_tier_names[t] && !g_bal_tier_strat[t]) {
+				struct device_node *bn = child(node_pps_charge, bal_tier_names[t]);
+				if (bn) {
+					void *sb = guarded_strategy_alloc_by_node(
+						g_fn_strategy_alloc_by_node, "pps_ufcs_curve", bn);
+					if (sb && (u64)sb < (u64)(-4095LL)) {
+						g_bal_tier_strat[t] = sb;
+						++adaptive_tiers_ready;
+					}
+				}
 			}
 		}
 	}
@@ -1452,9 +1576,10 @@ int init_module(void)
 	    (profile != 0 && profile != 33 && profile != 55) ||
 	    (pps_first != 0 && pps_first != 1) ||
 	    (boost != 0 && boost != 1 && boost != 2) ||
+	    (ko_source != 0 && ko_source != 1 && ko_source != 2) ||
 	    !validate_offset_params()) {
-		_printk(KERN_ERR "PJX110_PPS_RUNTIME: invalid module params (act=%d prof=%d first=%d boost=%d)\n",
-			activate, profile, pps_first, boost);
+		_printk(KERN_ERR "PJX110_PPS_RUNTIME: invalid module params (act=%d prof=%d first=%d boost=%d src=%d)\n",
+			activate, profile, pps_first, boost, ko_source);
 		failure_code = 1;
 		status = -1;
 		return -EINVAL;
@@ -1506,8 +1631,8 @@ int init_module(void)
 		return 0;
 	}
 
-	_printk(KERN_INFO "PJX110_PPS_RUNTIME: ZERO-FLASH HOT-SWITCH READY (profile=%d, pps_first=%d, boost=%d, full_vbat=%d mV, vc_curr=%d mA, adsp_ph=%d)\n",
-		active_profile, pps_first, active_boost, pps_full_vbat_now, vc_max_curr_after, adsp_phandle);
+	_printk(KERN_INFO "PJX110_PPS_RUNTIME: ZERO-FLASH HOT-SWITCH READY (profile=%d, pps_first=%d, boost=%d, tier=%d, tiers=%d, full_vbat=%d mV, vc_curr=%d mA, adsp_ph=%d, src=%d, rev=%d)\n",
+		active_profile, pps_first, active_boost, active_tier, adaptive_tiers_ready, pps_full_vbat_now, vc_max_curr_after, adsp_phandle, ko_source, ko_rev);
 	return 0;
 }
 
