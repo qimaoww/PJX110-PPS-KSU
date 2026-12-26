@@ -148,10 +148,10 @@ extern char __this_module;
 /* Module parameters: controls & origin/version identity */
 int activate = 0;
 int profile = 33;          /* writable hot-switch: 0 (stock), 33 (33W), 55 (55W) */
-int pps_first = 0;         /* 0=UFCS/VOOC->PPS->PD, 1=PPS->UFCS/VOOC->PD */
+int pps_first = 0;         /* 0=UFCS/VOOC->PPS->PD, 1=VOOC->PPS->UFCS->PD (SuperVOOC always ahead of PPS) */
 int boost = 0;             /* writable hot-switch: 0=stock, 1=balanced silicon_1 boost, 2=turbo max-speed */
 int ko_source = 0;         /* load origin tag: 0=unspecified, 1=ksu module, 2=onepps apk */
-int ko_rev = 4;            /* baked-in monotonic build revision (r4: adaptive non-55W tiers + boot-limit bypass + bal thermal) */
+int ko_rev = 5;            /* baked-in monotonic build revision (r5: strict SuperVOOC isolation: VOOC>PPS & PPS-only COOL_DOWN) */
 
 /* Module parameters: verified per-firmware struct offsets (defaults: PJX110_16.0.2.400) */
 int cpa_curr_off   = 0x308;
@@ -238,7 +238,6 @@ static void *g_fn_votable_add_check_func;
 static void *g_fn_strategy_alloc_by_node;
 static void *g_pps_curr_votable;
 static void *g_pps_disable_votable;
-static void *g_cool_down_votable;
 static u8 *g_pps_chip;
 static void *g_orig_oplus_strategy;
 static void *g_orig_third_strategy;
@@ -485,13 +484,16 @@ static void *strategy_for_boost_tier(int eff_boost, int tier)
 }
 
 /*
- * Official OPLUS votable check_func callback registered on PPS_CURR.
+ * Official OPLUS votable check_func callback registered strictly on PPS_CURR
+ * (never touches global COOL_DOWN, VOOC/SuperVOOC, UFCS, or wired PD/QC).
  *  - BASE_MAX_VOTER: observes exact negotiated adapter current before monitor_work
  *    starts and installs the matching adaptive tier curve (55/49/45/33/30W) so
  *    non-55W chargers drop current within 2.5s instead of stalling and tripping
  *    premature CHG_FULL_VOTER exit into 2.8W trickle. Always allows BASE_MAX_VOTER.
- *  - boost=1 (balanced): rejects LED_ON_VOTER (-500 mA) & ADAPTER_MAX_POWER (-1000 mA boot throttle)
- *  - boost=2 (turbo):    also rejects LIMIT_FCL_VOTER (premature -60/-20 mV pre-throttle)
+ *  - boost=1 (balanced): rejects LED_ON_VOTER (-500 mA), COOL_DOWN_VOTER (PPS-only Horae
+ *    throttle, leaving global COOL_DOWN 100% untouched for SuperVOOC 100W), and
+ *    ADAPTER_MAX_POWER (-1000 mA boot throttle).
+ *  - boost=2 (turbo):    also rejects LIMIT_FCL_VOTER (premature -60/-20 mV pre-throttle).
  * Hardware thermal (BATT_TEMP), BTB over-temp, IBAT over-current, and STEP_VOTER remain intact.
  * Unvoting (state == 0) is always permitted.
  */
@@ -521,6 +523,8 @@ int pps_boost_curr_filter(struct votable *votable, void *data,
 	if (active_boost <= 0)
 		return 0;
 	if (str_eq(client_str, "LED_ON_VOTER"))
+		return -EINVAL;
+	if (str_eq(client_str, "COOL_DOWN_VOTER"))
 		return -EINVAL;
 	if (str_eq(client_str, "ADAPTER_MAX_POWER"))
 		return -EINVAL;
@@ -670,16 +674,11 @@ static int apply_boost_state(int want_boost, int current_profile)
 	active_boost = effective;
 
 	if (g_fn_vote) {
-		if (!g_cool_down_votable && g_fn_find_votable)
-			g_cool_down_votable = guarded_find_votable(g_fn_find_votable, "COOL_DOWN");
-		if (g_cool_down_votable) {
-			guarded_vote(g_fn_vote, g_cool_down_votable, PPS_BOOST_VOTER_NAME,
-				     effective > 0 ? 1 : 0, 0, 0);
-		}
 		if (!g_pps_curr_votable && g_fn_find_votable)
 			g_pps_curr_votable = guarded_find_votable(g_fn_find_votable, "PPS_CURR");
 		if (effective >= 1 && g_pps_curr_votable) {
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "LED_ON_VOTER", 0, 0, 0);
+			guarded_vote(g_fn_vote, g_pps_curr_votable, "COOL_DOWN_VOTER", 0, 0, 0);
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "ADAPTER_MAX_POWER", 0, 0, 0);
 		}
 		if (effective >= 2 && g_pps_curr_votable)
@@ -734,10 +733,18 @@ static int apply_runtime_profile(int target, int use_pps_first, int with_votable
 		pps_entry.dyn_max_power_mw = mw;
 
 		if (use_pps_first) {
-			/* PPS first, then original 5 protocols in stock order */
-			out_tbl[0] = pps_entry;
-			for (i = 0; i < 5; ++i)
-				out_tbl[i + 1] = g_orig_table[i];
+			/* Keep VOOC/SuperVOOC 100W strictly ahead of PPS at all times!
+			 * Order: VOOC -> PPS -> UFCS -> PD/QC/BC1.2 ("PPS 优先于 UFCS", never hijacks SuperVOOC). */
+			pos = 0;
+			for (i = 0; i < 5; ++i) {
+				if (g_orig_table[i].type == CHG_PROTOCOL_VOOC)
+					out_tbl[pos++] = g_orig_table[i];
+			}
+			out_tbl[pos++] = pps_entry;
+			for (i = 0; i < 5; ++i) {
+				if (g_orig_table[i].type != CHG_PROTOCOL_VOOC)
+					out_tbl[pos++] = g_orig_table[i];
+			}
 		} else {
 			/* Keep UFCS & VOOC ahead of PPS (preserving 100W SuperVOOC & 33W UFCS),
 			 * then PPS, then PD/QC/BC1.2 in original relative order. */
