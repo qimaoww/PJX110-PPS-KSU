@@ -162,7 +162,7 @@ static const struct version_info versions[] = { ACTIVATION_PROFILE_VERSIONS };
 
 INFO(vermagic, "vermagic=" ACTIVATION_PROFILE_VERMAGIC);
 INFO(name, "name=pjx110_pps_runtime");
-INFO(version, "version=6");
+INFO(version, "version=7");
 INFO(license, "license=GPL");
 INFO(description, "description=PJX110 universal ColorOS 15/16/17 zero-flash hot-switch PPS (0/33/55W + boost)");
 INFO(depends, "depends=");

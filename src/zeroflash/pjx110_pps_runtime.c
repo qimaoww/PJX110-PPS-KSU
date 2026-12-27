@@ -151,7 +151,7 @@ int profile = 33;          /* writable hot-switch: 0 (stock), 33 (33W), 55 (55W)
 int pps_first = 0;         /* 0=UFCS/VOOC->PPS->PD, 1=PPS->UFCS/VOOC->PD (never put VOOC at slot[0] before CC PD finishes) */
 int boost = 0;             /* writable hot-switch: 0=stock, 1=balanced silicon_1 boost, 2=turbo max-speed */
 int ko_source = 0;         /* load origin tag: 0=unspecified, 1=ksu module, 2=onepps apk */
-int ko_rev = 6;            /* baked-in monotonic build revision (r6: fix VOOC slot[0] DCP race while keeping PPS-only COOL_DOWN) */
+int ko_rev = 7;            /* baked-in monotonic build revision (r7: filter PPS-only HIDL_VOTER screen-off smart-charging cap) */
 
 /* Module parameters: verified per-firmware struct offsets (defaults: PJX110_16.0.2.400) */
 int cpa_curr_off   = 0x308;
@@ -491,8 +491,9 @@ static void *strategy_for_boost_tier(int eff_boost, int tier)
  *    non-55W chargers drop current within 2.5s instead of stalling and tripping
  *    premature CHG_FULL_VOTER exit into 2.8W trickle. Always allows BASE_MAX_VOTER.
  *  - boost=1 (balanced): rejects LED_ON_VOTER (-500 mA), COOL_DOWN_VOTER (PPS-only Horae
- *    throttle, leaving global COOL_DOWN 100% untouched for SuperVOOC 100W), and
- *    ADAPTER_MAX_POWER (-1000 mA boot throttle).
+ *    throttle, leaving global COOL_DOWN 100% untouched for SuperVOOC 100W),
+ *    ADAPTER_MAX_POWER (-1000 mA boot throttle), and HIDL_VOTER (ColorOS
+ *    oplus,smart_charging_screenoff screen-off current cap, leaving VOOC/UFCS/WIRED_ICL untouched).
  *  - boost=2 (turbo):    also rejects LIMIT_FCL_VOTER (premature -60/-20 mV pre-throttle).
  * Hardware thermal (BATT_TEMP), BTB over-temp, IBAT over-current, and STEP_VOTER remain intact.
  * Unvoting (state == 0) is always permitted.
@@ -527,6 +528,8 @@ int pps_boost_curr_filter(struct votable *votable, void *data,
 	if (str_eq(client_str, "COOL_DOWN_VOTER"))
 		return -EINVAL;
 	if (str_eq(client_str, "ADAPTER_MAX_POWER"))
+		return -EINVAL;
+	if (str_eq(client_str, "HIDL_VOTER"))
 		return -EINVAL;
 	if (active_boost >= 2 && str_eq(client_str, "LIMIT_FCL_VOTER"))
 		return -EINVAL;
@@ -680,6 +683,7 @@ static int apply_boost_state(int want_boost, int current_profile)
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "LED_ON_VOTER", 0, 0, 0);
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "COOL_DOWN_VOTER", 0, 0, 0);
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "ADAPTER_MAX_POWER", 0, 0, 0);
+			guarded_vote(g_fn_vote, g_pps_curr_votable, "HIDL_VOTER", 0, 0, 0);
 		}
 		if (effective >= 2 && g_pps_curr_votable)
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "LIMIT_FCL_VOTER", 0, 0, 0);
