@@ -148,10 +148,10 @@ extern char __this_module;
 /* Module parameters: controls & origin/version identity */
 int activate = 0;
 int profile = 33;          /* writable hot-switch: 0 (stock), 33 (33W), 55 (55W) */
-int pps_first = 0;         /* 0=UFCS/VOOC->PPS->PD, 1=VOOC->PPS->UFCS->PD (SuperVOOC always ahead of PPS) */
+int pps_first = 0;         /* 0=UFCS/VOOC->PPS->PD, 1=PPS->UFCS/VOOC->PD (never put VOOC at slot[0] before CC PD finishes) */
 int boost = 0;             /* writable hot-switch: 0=stock, 1=balanced silicon_1 boost, 2=turbo max-speed */
 int ko_source = 0;         /* load origin tag: 0=unspecified, 1=ksu module, 2=onepps apk */
-int ko_rev = 5;            /* baked-in monotonic build revision (r5: strict SuperVOOC isolation: VOOC>PPS & PPS-only COOL_DOWN) */
+int ko_rev = 6;            /* baked-in monotonic build revision (r6: fix VOOC slot[0] DCP race while keeping PPS-only COOL_DOWN) */
 
 /* Module parameters: verified per-firmware struct offsets (defaults: PJX110_16.0.2.400) */
 int cpa_curr_off   = 0x308;
@@ -733,18 +733,15 @@ static int apply_runtime_profile(int target, int use_pps_first, int with_votable
 		pps_entry.dyn_max_power_mw = mw;
 
 		if (use_pps_first) {
-			/* Keep VOOC/SuperVOOC 100W strictly ahead of PPS at all times!
-			 * Order: VOOC -> PPS -> UFCS -> PD/QC/BC1.2 ("PPS 优先于 UFCS", never hijacks SuperVOOC). */
-			pos = 0;
-			for (i = 0; i < 5; ++i) {
-				if (g_orig_table[i].type == CHG_PROTOCOL_VOOC)
-					out_tbl[pos++] = g_orig_table[i];
-			}
-			out_tbl[pos++] = pps_entry;
-			for (i = 0; i < 5; ++i) {
-				if (g_orig_table[i].type != CHG_PROTOCOL_VOOC)
-					out_tbl[pos++] = g_orig_table[i];
-			}
+			/* PPS first, then original 5 protocols in stock order (UFCS -> VOOC -> PD -> QC -> BC1.2).
+			 * Never place VOOC at slot[0]: oplus_vooc_switch_check_work skips the pd_svooc check
+			 * if it runs at t=0ms while wired_type is still DCP before CC PD/PPS completes, which
+			 * steals DPDM onto sc8517 VOOCPHY and blocks PPS with -EBUSY. With PPS at slot[0],
+			 * A-to-C SuperVOOC (DCP) still fails PPS check cleanly and falls through to VOOC 100W;
+			 * default pps_first=0 keeps stock UFCS->VOOC->PPS so C-to-C SuperVOOC+PPS also wins. */
+			out_tbl[0] = pps_entry;
+			for (i = 0; i < 5; ++i)
+				out_tbl[i + 1] = g_orig_table[i];
 		} else {
 			/* Keep UFCS & VOOC ahead of PPS (preserving 100W SuperVOOC & 33W UFCS),
 			 * then PPS, then PD/QC/BC1.2 in original relative order. */
