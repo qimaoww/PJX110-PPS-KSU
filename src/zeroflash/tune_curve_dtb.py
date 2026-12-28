@@ -76,11 +76,14 @@ def make_turbo_curve(base_vbat, exit_vbat, currents):
 #   - tier 33 (2801..3400 mA):  33W / 36W (11V/3.0-3.25A) & profile=33
 #   - tier 30 (<=2800 mA):      30W / 27W / 25W / 22W (11V/2.0-2.75A)
 #
-# Cold (little_cold 0-5C, cool 5-12C), hot (warm 44C+), and boost=0 third_strategy remain 100% stock.
+# Cold (little_cold 0-5C, cool 5-12C), hot (warm 44C+ stock/bal, 47C+ turbo), and boost=0 third_strategy remain stock.
 SILICON1_FULL_COOL_SW_MV = struct.pack(">I", 4570)
 SILICON1_FULL_NORMAL_SW_MV = struct.pack(">I", 4575)
 SILICON1_FULL_NORMAL_HW_MV = struct.pack(">I", 4585)
 STOCK_HIGH_CURRENT = struct.pack(">6I", 3000, 3000, 2000, 3000, 3000, 3000)
+# Turbo-only (+3C) strategy normal_high -> warm ceiling: 44.0C -> 47.0C (51.0C hard upper cap unchanged).
+# Stock (third_strategy) and Balanced (oplus_strategy / bal_*_strategy) stay at stock 44.0C.
+TURBO_TEMP_RANGE = struct.pack(">7I", 0, 50, 120, 200, 350, 470, 510)
 
 TIER_SPEC = {
     "bal_55": {
@@ -190,6 +193,8 @@ def strategy_curve_for(tier_key: str, soc: str, pname: str):
     if not spec:
         return None
     is_turbo = tier_key.startswith("turbo_")
+    if is_turbo and soc == "pps_charge_oplus_strategy" and pname == "oplus,temp_range":
+        return TURBO_TEMP_RANGE
     if soc in SOC_0_85:
         if pname == "strategy_temp_normal_high":
             return make_turbo_curve(4560, 4565, spec["n_0_85"]) if is_turbo else make_bal_curve(4560, spec["n_0_85"])
@@ -366,8 +371,9 @@ def main():
     orig = dtb.read_bytes()
     rebuilt, patched_main, patched_extra = rebuild_fdt(orig)
     assert patched_main == 26, f"Expected 26 main tuned props (3 full + 1 high_curr + 18 bal_55 + 4 LCF), got {patched_main}"
-    expected_extra = 18 * len(EXTRA_STRATEGY_NODES)
-    assert patched_extra == expected_extra, f"Expected {expected_extra} extra tier curves, got {patched_extra}"
+    turbo_nodes = sum(1 for _, k in EXTRA_STRATEGY_NODES if k.startswith("turbo_"))
+    expected_extra = 18 * len(EXTRA_STRATEGY_NODES) + turbo_nodes
+    assert patched_extra == expected_extra, f"Expected {expected_extra} extra tier props (curves + turbo temp_range), got {patched_extra}"
     dtb.write_bytes(rebuilt)
     print(f"Tuned {dtb.name}: {len(orig)} -> {len(rebuilt)} bytes (main={patched_main}, extra={patched_extra}, nodes={len(EXTRA_STRATEGY_NODES)})")
 

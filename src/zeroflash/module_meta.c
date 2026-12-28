@@ -123,6 +123,8 @@ PARAM_RO(pps_full_vbat_now);
 PARAM_RO(led_filter_registered);
 PARAM_RO(turbo_ready);
 PARAM_RO(high_curr_verified);
+PARAM_RO(high_temp_verified);
+PARAM_RO(pps_high_temp_now);
 PARAM_RO(adaptive_tiers_ready);
 PARAM_RO(active_tier);
 PARAM_RO(last_base_curr_ma);
@@ -162,7 +164,7 @@ static const struct version_info versions[] = { ACTIVATION_PROFILE_VERSIONS };
 
 INFO(vermagic, "vermagic=" ACTIVATION_PROFILE_VERMAGIC);
 INFO(name, "name=pjx110_pps_runtime");
-INFO(version, "version=7");
+INFO(version, "version=8");
 INFO(license, "license=GPL");
 INFO(description, "description=PJX110 universal ColorOS 15/16/17 zero-flash hot-switch PPS (0/33/55W + boost)");
 INFO(depends, "depends=");

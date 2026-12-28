@@ -151,7 +151,7 @@ int profile = 33;          /* writable hot-switch: 0 (stock), 33 (33W), 55 (55W)
 int pps_first = 0;         /* 0=UFCS/VOOC->PPS->PD, 1=PPS->UFCS/VOOC->PD (never put VOOC at slot[0] before CC PD finishes) */
 int boost = 0;             /* writable hot-switch: 0=stock, 1=balanced silicon_1 boost, 2=turbo max-speed */
 int ko_source = 0;         /* load origin tag: 0=unspecified, 1=ksu module, 2=onepps apk */
-int ko_rev = 7;            /* baked-in monotonic build revision (r7: filter PPS-only HIDL_VOTER screen-off smart-charging cap) */
+int ko_rev = 8;            /* baked-in monotonic build revision (r8: +3C Turbo-only thermal thresholds: 44/45/46C step, 47C normal->warm) */
 
 /* Module parameters: verified per-firmware struct offsets (defaults: PJX110_16.0.2.400) */
 int cpa_curr_off   = 0x308;
@@ -200,6 +200,8 @@ int pps_full_vbat_now = 0;
 int led_filter_registered = 0;
 int turbo_ready = 0;
 int high_curr_verified = 0;
+int high_temp_verified = 0;
+int pps_high_temp_now = 0;
 int adaptive_tiers_ready = 0;
 int active_tier = 0;
 int last_base_curr_ma = 0;
@@ -245,6 +247,10 @@ static void *g_turbo_strategy;
 static void *g_bal_tier_strat[PPS_TIER_COUNT];
 static void *g_turbo_tier_strat[PPS_TIER_COUNT];
 static volatile u32 *g_high_curr_ptr;
+static volatile s32 *g_high_temp_ptr;
+static volatile s32 *g_pps_high_temp_ptr;
+static volatile s32 *g_def_high_temp_ptr;
+static volatile s32 *g_lcf_high_temp_ptr;
 static u32 g_orig_third_cool_sw;
 static u32 g_orig_third_norm_sw;
 static u32 g_orig_third_norm_hw;
@@ -587,10 +593,46 @@ static int ensure_pps_chip_verified(void)
 	pps_full_vbat_now = (int)t_norm;
 	if (pps_fo_off >= 0x530) {
 		volatile u32 *hc = (volatile u32 *)(chip + pps_fo_off - 0x30);
+		volatile s32 *ht = (volatile s32 *)(chip + pps_fo_off - 0x48);
+		volatile s32 *pht = (volatile s32 *)(chip + pps_fo_off - 0x78);
+		volatile s32 *lcf = (volatile s32 *)(chip + pps_fo_off - 0x18);
+		volatile s32 *def_a = (volatile s32 *)(chip + pps_fo_off - 0xb4);
+		volatile s32 *def_b = (volatile s32 *)(chip + pps_fo_off - 0xbc);
+		volatile s32 *def_hit = NULL;
+
 		if (hc[0] == 3000U && hc[1] == 3000U && hc[2] == 2000U &&
 		    hc[3] == 3000U && hc[4] == 3000U && hc[5] == 3000U) {
 			g_high_curr_ptr = hc;
 			high_curr_verified = 1;
+		}
+
+		/* Verify default_pps_normal_high_temp across all 21 PJX110 firmwares:
+		 *  - Layout A (15.0.0.401..16.0.5.1001, 19 ROMs): fo - 0xb4 = [440, 200, -22, 120, 50, 350]
+		 *  - Layout B (16.0.5.1301 & 17.0.1.200, 2 ROMs): fo - 0xbc = [440, 200, -22, 120, 50, -22, 350]
+		 * Zero overlap: on Layout B, fo - 0xb4 holds -22 (not 440). */
+		if (def_a[0] == 440 && def_a[1] == 200 && def_a[2] == -22 &&
+		    def_a[3] == 120 && def_a[4] == 50 && def_a[5] == 350) {
+			def_hit = def_a;
+		} else if (def_b[0] == 440 && def_b[1] == 200 && def_b[2] == -22 &&
+			   def_b[3] == 120 && def_b[4] == 50 && def_b[5] == -22 &&
+			   def_b[6] == 350) {
+			def_hit = def_b;
+		}
+
+		if (def_hit &&
+		    ht[0] == 410 && ht[1] == 420 && ht[2] == 430 &&
+		    ht[3] == 420 && ht[4] == 410 && ht[5] == 400 &&
+		    pht[-1] == 350 && pht[0] == 440 && pht[1] == 530 &&
+		    lcf[0] == 0 && lcf[1] == 200 && lcf[2] == 350 && lcf[3] == 440) {
+			g_high_temp_ptr = ht;
+			g_pps_high_temp_ptr = pht;
+			g_def_high_temp_ptr = def_hit;
+			g_lcf_high_temp_ptr = &lcf[3];
+			high_temp_verified = 1;
+			pps_high_temp_now = pht[0];
+		} else {
+			_printk(KERN_ERR "PJX110_PPS_RUNTIME: high_temp fingerprint mismatch (ht=%d/%d/%d pht=%d/%d/%d lcf3=%d defA=%d defB=%d)\n",
+				ht[0], ht[1], ht[2], pht[-1], pht[0], pht[1], lcf[3], def_a[0], def_b[0]);
 		}
 	}
 	pps_chip_verified = 1;
@@ -599,9 +641,9 @@ static int ensure_pps_chip_verified(void)
 
 /*
  * Apply charging boost:
- *  0 = stock third-party curve (4460/4470/4480 mV) + stock Horae cool_down & voters
- *  1 = balanced silicon_1 12-step curve (4565/4560 mV + OCV-safe tail) + COOL_DOWN & LED_ON release
- *  2 = turbo max-speed silicon_1 curve (4565/4570 mV exit) + LIMIT_FCL filter + 55W 41-43C thermal table
+ *  0 = stock third-party curve (4460/4470/4480 mV) + stock Horae cool_down & voters & 41-43C/44C thermal
+ *  1 = balanced silicon_1 12-step curve (4565/4560 mV + OCV-safe tail) + COOL_DOWN & LED_ON release + 41-43C/44C thermal
+ *  2 = turbo max-speed silicon_1 curve (4565/4570 mV exit) + LIMIT_FCL filter + 44-46C step / 47C warm (+3C) thermal
  */
 static int apply_boost_state(int want_boost, int current_profile)
 {
@@ -672,6 +714,38 @@ static int apply_boost_state(int want_boost, int current_profile)
 			g_high_curr_ptr[5] = 3000U;
 		}
 	}
+
+	if (g_high_temp_ptr && g_pps_high_temp_ptr && g_def_high_temp_ptr && g_lcf_high_temp_ptr) {
+		if (effective == 2) {
+			/* Turbo-only +3.0C thermal raise (shell_temp in 0.1C units):
+			 *  - Step throttle: [0..2]=44/45/46C, recovery [3..5]=45/44/43C (stock: 41/42/43C, rec 42/41/40C)
+			 *  - Normal->Warm ceiling: 47.0C (stock: 44.0C); plug-in warm gate auto-rises 43.0C -> 46.0C
+			 *  - LCF upper temp bound: 47.0C (stock: 44.0C)
+			 *  - Hard over-temp cutoffs remain 100% stock: 51C curve cap, 53C over_high (52C plug-in), 80C BTB */
+			g_high_temp_ptr[0] = 440;
+			g_high_temp_ptr[1] = 450;
+			g_high_temp_ptr[2] = 460;
+			g_high_temp_ptr[3] = 450;
+			g_high_temp_ptr[4] = 440;
+			g_high_temp_ptr[5] = 430;
+			*g_def_high_temp_ptr = 470;
+			*g_pps_high_temp_ptr = 470;
+			*g_lcf_high_temp_ptr = 470;
+			pps_high_temp_now = 470;
+		} else {
+			/* Restore exact stock/balanced thermal thresholds (41/42/43C step, 44C normal->warm) */
+			g_high_temp_ptr[0] = 410;
+			g_high_temp_ptr[1] = 420;
+			g_high_temp_ptr[2] = 430;
+			g_high_temp_ptr[3] = 420;
+			g_high_temp_ptr[4] = 410;
+			g_high_temp_ptr[5] = 400;
+			*g_def_high_temp_ptr = 440;
+			*g_pps_high_temp_ptr = 440;
+			*g_lcf_high_temp_ptr = 440;
+			pps_high_temp_now = 440;
+		}
+	}
 	mutex_unlock(cpa_data + cpa_lock_off);
 
 	active_boost = effective;
@@ -689,8 +763,8 @@ static int apply_boost_state(int want_boost, int current_profile)
 			guarded_vote(g_fn_vote, g_pps_curr_votable, "LIMIT_FCL_VOTER", 0, 0, 0);
 	}
 
-	_printk(KERN_INFO "PJX110_PPS_RUNTIME: boost=%d (effective=%d, tier=%d, full_vbat=%d mV, led_filter=%d, turbo=%d, tiers=%d, hc=%d)\n",
-		want_boost, effective, active_tier, pps_full_vbat_now, led_filter_registered, turbo_ready, adaptive_tiers_ready, high_curr_verified);
+	_printk(KERN_INFO "PJX110_PPS_RUNTIME: boost=%d (effective=%d, tier=%d, full_vbat=%d mV, led_filter=%d, turbo=%d, tiers=%d, hc=%d, ht=%d, high_temp=%d)\n",
+		want_boost, effective, active_tier, pps_full_vbat_now, led_filter_registered, turbo_ready, adaptive_tiers_ready, high_curr_verified, high_temp_verified, pps_high_temp_now);
 	return 0;
 }
 

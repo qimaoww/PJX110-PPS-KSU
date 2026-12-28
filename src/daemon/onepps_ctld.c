@@ -8,7 +8,7 @@
  * Security model:
  *  1. Peer credentials verified via kernel SO_PEERCRED: only uid 0 or the exact
  *     appId of "io.github.qimaoww.onepps" from /data/system/packages.list is accepted.
- *  2. Strict 13-action allowlist (dynamic PPS + UFCS + KSU-linked DTBO + reboot)
+ *  2. Strict 14-action allowlist (dynamic PPS + UFCS + read-only diag + KSU-linked DTBO + reboot)
  *     with strict parameter validation.
  *  3. Direct execve("/system/bin/sh", argv, envp) - zero shell string interpolation.
  *  4. Immediately refuses requests if module disable/remove marker exists.
@@ -76,7 +76,7 @@ typedef signed long        ssize_t;
 #define POLLHUP          0x0010
 #define POLLNVAL         0x0020
 
-#define OUT_BUF_MAX      65536
+#define OUT_BUF_MAX      262144
 #define ERR_BUF_MAX      8192
 
 #define SOCK_NAME        "onepps_ctl"
@@ -429,7 +429,8 @@ static int parse_and_validate_cmd(char *line, char **out_action, char **out_arg1
 
     if (c_streq(action, "status") || c_streq(action, "disable") ||
         c_streq(action, "clear_fuse") || c_streq(action, "logs") ||
-        c_streq(action, "dtbo_status") || c_streq(action, "reboot")) {
+        c_streq(action, "diag") || c_streq(action, "dtbo_status") ||
+        c_streq(action, "reboot")) {
         if (arg1 != NULL || arg2 != NULL) return 0;
     } else if (c_streq(action, "apply")) {
         if (arg1 == NULL || arg2 != NULL) return 0;
@@ -525,7 +526,8 @@ static int run_ctl(const char *ctl_path, char *action, char *arg1, char *arg2,
     int timed_out = 0;
     int is_dtbo = (c_streq(action, "dtbo_status") || c_streq(action, "dtbo_mode") ||
                    c_streq(action, "dtbo_apply"));
-    int timeout_ticks = is_dtbo ? 180 : 50; /* 90s for DTBO verify/flash, 25s for normal */
+    int is_diag = c_streq(action, "diag");
+    int timeout_ticks = is_dtbo ? 180 : (is_diag ? 70 : 50); /* 90s DTBO, 35s diag, 25s normal */
     char drain[512];
 
     while (open_cnt > 0) {
@@ -595,7 +597,7 @@ static void handle_client(int cfd, const char *ctl_path) {
     tv.tv_sec = 3;
     tv.tv_usec = 0;
     sys_setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    tv.tv_sec = 5;
+    tv.tv_sec = 10;
     sys_setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
     if (!check_peer_authorized(cfd)) {
