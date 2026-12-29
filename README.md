@@ -1,5 +1,7 @@
 # 一加 Ace 3 Pro PPS
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 适用于 **PJX110 / corvette** 的 KernelSU 模块。在 WebUI 查看实时充电信息，支持**动态模式（不写分区、免重启热切 0 / 33W / 55W + 充电加速）**与 **DTBO 配置**。
 
 > **动态模式与充电加速已全面适配一加 Ace 3 Pro 全部 21 个 ColorOS 15 / 16 / 17 固件版本（`15.0.0.401`–`15.0.0.861`、`16.0.1.301`–`16.0.5.1301`、`17.0.1.200`）。其中 `PJX110_16.0.2.400` 已实机验证，其余 20 个版本已逐一提取并静态校验驱动偏移与 GKI ABI；未知驱动版本自动 fail-closed 拒绝加载。**
@@ -89,4 +91,11 @@ UFCS 关闭已在 400 设备上确认生效；其他固件和重启自动应用�
 - [支持固件与完整 SHA256](FIRMWARES.md)
 - [启动失败恢复指南](RECOVERY.md)
 - [第三方来源与声明](THIRD_PARTY_NOTICES.md)
-- [许可证](LICENSE)
+- [许可证（MITNC-1.0）](LICENSE)
+- [内核模块许可证（GPL-2.0-only）](LICENSES/GPL-2.0-only.txt)
+
+## 许可协议
+
+- 本项目用户态部分（WebUI、Shell 控制脚本、`onepps_ctld` 免 Root 守护进程、偏移表、构建与测试脚本及文档）采用 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**（`LicenseRef-MITNC-1.0`）发布。
+- Linux 内核模块源码与产物（`src/zeroflash/` 与 `ko/pjx110_pps_runtime.ko`）因对接 Linux 内核 `EXPORT_SYMBOL_GPL` 接口，单独适用 **[GPL-2.0-only](LICENSES/GPL-2.0-only.txt)**（与模块 `.modinfo` 中 `license=GPL` 声明一致）。
+- 第三方组件与参考声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
