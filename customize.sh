@@ -1,6 +1,6 @@
 #!/system/bin/sh
 ui_print "----------------------------------------"
-ui_print " Ace 3 Pro PPS v1.3.0-rc13"
+ui_print " Ace 3 Pro PPS v1.3.0-rc14"
 ui_print "----------------------------------------"
 
 MODDIR="$MODPATH"
@@ -32,7 +32,7 @@ install_rc=$?
 while IFS= read -r line; do ui_print "$line"; done < "$INSTALL_LOG"
 rm -f "$INSTALL_LOG"
 [ "$install_rc" -eq 0 ] || {
-  ui_print "[!] 镜像提取或校验失败，安装终止。"
+  ui_print "[!] 安装校验失败，安装终止。"
   exit 1
 }
 

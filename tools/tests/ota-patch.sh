@@ -11,6 +11,9 @@ MODDIR="$SIM/module"
 . "$REPO/common.sh"
 STATE_DIR="$SIM/state"; BACKUP_DIR="$STATE_DIR/backup"; LOG_DIR="$STATE_DIR/logs"
 DYNAMIC_DIR="$STATE_DIR/dynamic"; RESCUE_DIR="$STATE_DIR/rescue"
+# Keep offline regression tests hermetic unless explicitly exercising download.
+export PPS_DTBO_ARCHIVE_DIR="$SIM/offline-empty"
+mkdir -p "$PPS_DTBO_ARCHIVE_DIR"
 BLOCK="$SIM/dtbo_a.img"; CALLS="$SIM/writes"
 mkdir -p "$MODDIR/bin" "$MODDIR/templates" "$MODDIR/rescue" "$MODDIR/images" "$SIM/tmp" "$BACKUP_DIR" "$LOG_DIR"
 cp "$REPO/investigation/dtbo-profile-patcher-windows-amd64.exe" "$MODDIR/bin/profile-patcher-host.exe"
@@ -79,9 +82,9 @@ if [ "${1:-}" = --state-read ]; then
   [ "$(wc -l < "$SIM/stock-reads")" -eq 1 ] || fail duplicate-stock-read
   mv "$MODDIR/images/dtbo_400_pps55.img" "$SIM/missing-55.img" || fail fixture
   run_script bin/dtbo_state.sh || fail incomplete-read
-  state_field static_full_selectable 0; state_field static_assets_complete 0; state_field static_stock_available 1
+  state_field static_full_selectable 1; state_field static_download_available 1; state_field static_assets_complete 0; state_field static_stock_available 1
   [ "$(count)" = 0 ] || fail status-wrote-dtbo
-  echo 'PASS read-only state: stock hashed once for a complete set, broken set retains stock only, output sanitized'
+  echo 'PASS read-only state: stock hashed once for a complete set, broken set offers re-download while retaining stock, output sanitized'
   exit 0
 fi
 manifest="$(dynamic_manifest_for_slot _a)"

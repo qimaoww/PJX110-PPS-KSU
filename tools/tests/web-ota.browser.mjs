@@ -109,7 +109,7 @@ try {
     assert.equal(await page.locator('#confirmDialog').evaluate(d=>d.open),false);
     await page.locator('.control').screenshot({path:`investigation/webui-qa/stock-400-mode-required-${width}.png`});
     await page.locator('#fullModeBtn').click();
-    assert.match(await page.locator('#confirmText').innerText(),/内置镜像.*不写入分区/);
+    assert.match(await page.locator('#confirmText').innerText(),/完整镜像.*不写入分区/);
     assert.equal(await page.locator('#confirmDialog').evaluate(d=>d.open && !d.matches(':modal')),true);
     await page.locator('.control').screenshot({path:`investigation/webui-qa/mode-inline-${width}.png`,animations:'disabled'});
     await page.emulateMedia({reducedMotion:'reduce'});
@@ -128,7 +128,7 @@ try {
     await page.locator('#fullModeBtn').click();
     await page.locator('#confirmBtn').click();
     await page.waitForFunction(()=>Boolean(window.__finishAction));
-    assert.match(await page.locator('#modeHint').innerText(),/校验内置镜像/);
+    assert.match(await page.locator('#modeHint').innerText(),/校验完整镜像/);
     await page.locator('.control').screenshot({path:`investigation/webui-qa/mode-checking-${width}.png`,animations:'disabled'});
     for(const id of ['pps33Btn','pps55Btn','patchModeBtn','fullModeBtn','verifyBtn']) assert.equal(await page.locator('#'+id).isDisabled(),true);
     await page.locator('#confirmBtn').evaluate(n=>n.click()); // late duplicate confirm
@@ -146,7 +146,7 @@ try {
     await page.evaluate(()=>{window.__deferRead='';window.__deferred.splice(0).forEach(done=>done());});
     await page.waitForFunction(()=>document.querySelector('#fullModeBtn').getAttribute('aria-pressed')==='true' && !document.querySelector('#patchModeBtn').disabled);
     assert.equal(await page.locator('#dtboLabel').textContent(),'原厂 DTBO');
-    assert.equal(await page.locator('#managementMode').textContent(),'全分区 · 内置');
+    assert.equal(await page.locator('#managementMode').textContent(),'全分区 · 官方');
     for(const id of ['pps33Btn','pps55Btn']) assert.equal(await page.locator('#'+id).isEnabled(),true);
     assert.deepEqual(await page.evaluate(()=>window.__commands.filter(c=>/select_static_full|toggle\.sh|promote_full|patch_mode/.test(c))),
       Array(2).fill(`sh '/data/adb/modules/PJX110_PPS_KSU/bin/select_static_full.sh' '_a' '${'a'.repeat(64)}'`));
@@ -196,7 +196,7 @@ try {
     await page.locator('#modeRetry').click();
     await page.waitForFunction(()=>!document.querySelector('#patchModeBtn').disabled);
     await page.locator('#diagnostics').evaluate(node=>{node.open=false;});
-    assert.match(await page.locator('#modeHint').innerText(), /重装模块.*补丁模式/);
+    assert.match(await page.locator('#modeHint').innerText(), /下载全分区镜像.*补丁模式/);
     assert.equal(await page.locator('#pps33Btn').isDisabled(), true);
     assert.equal(await page.locator('#pps55Btn').isDisabled(), true);
     await page.waitForFunction(()=>!document.querySelector('#ufcsDisable').disabled);

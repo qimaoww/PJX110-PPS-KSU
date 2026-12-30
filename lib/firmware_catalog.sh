@@ -178,28 +178,30 @@ pps55_sha_for_family() (
   esac
 )
 
-stock_image_for_family() (
-  case "$1" in
-    15_401|15_500|15_600|15_701|15_703|15_801|15_820|15_830|15_831|15_840|15_850|15_860|15_861|301|400|16_500|16_501|1001|1301|701|17_200)
-      echo "$MODDIR/images/dtbo_${1}_stock.img" ;;
+_resolve_static_image() (
+  family="$1"; profile="$2"
+  case "$family" in
+    15_401|15_500|15_600|15_701|15_703|15_801|15_820|15_830|15_831|15_840|15_850|15_860|15_861|301|400|16_500|16_501|1001|1301|701|17_200) ;;
     *) return 1 ;;
   esac
+  name="dtbo_${family}_${profile}.img"
+  if [ -n "${STATE_DIR:-}" ] && [ -f "$STATE_DIR/images/$name" ] && [ ! -L "$STATE_DIR/images/$name" ]; then
+    echo "$STATE_DIR/images/$name"
+  else
+    echo "$MODDIR/images/$name"
+  fi
+)
+
+stock_image_for_family() (
+  _resolve_static_image "$1" stock
 )
 
 pps33_image_for_family() (
-  case "$1" in
-    15_401|15_500|15_600|15_701|15_703|15_801|15_820|15_830|15_831|15_840|15_850|15_860|15_861|301|400|16_500|16_501|1001|1301|701|17_200)
-      echo "$MODDIR/images/dtbo_${1}_pps33.img" ;;
-    *) return 1 ;;
-  esac
+  _resolve_static_image "$1" pps33
 )
 
 pps55_image_for_family() (
-  case "$1" in
-    15_401|15_500|15_600|15_701|15_703|15_801|15_820|15_830|15_831|15_840|15_850|15_860|15_861|301|400|16_500|16_501|1001|1301|701|17_200)
-      echo "$MODDIR/images/dtbo_${1}_pps55.img" ;;
-    *) return 1 ;;
-  esac
+  _resolve_static_image "$1" pps55
 )
 
 profile_sha_for_family() (

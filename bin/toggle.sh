@@ -102,8 +102,8 @@ fi
 
 if [ "$management_mode" = "full_static" ] && [ "$TARGET" != "stock" ]; then
   bundled_family_assets_valid "$family" || {
-    echo "[!] This firmware's image triplet is not installed or is damaged."
-    echo "[!] Reinstall the module to extract the matching set. Refusing PPS write."
+    echo "[!] This firmware's image triplet is not cached locally or is damaged."
+    echo "[!] Re-select Full Partition Mode to download and verify it from GitHub. Refusing PPS write."
     exit 17
   }
 fi
@@ -152,10 +152,28 @@ if [ "$management_mode" = "full_dynamic" ]; then
     target_img="$stock"
   fi
 else
-  stock="$(stock_image_for_family "$family")"
-  stock_sha="$(stock_sha_for_family "$family")"
-  target_img="$(profile_image_for_family "$family" "$TARGET")" || exit 17
-  target_sha="$(profile_sha_for_family "$family" "$TARGET")" || exit 17
+  stock_sha="$(stock_sha_for_family "$family")" || exit 17
+  if [ "$TARGET" = "stock" ]; then
+    stock="$(static_stock_image_for_recovery "$slot" "$family" 2>/dev/null || true)"
+    if [ -z "$stock" ]; then
+      echo "[*] Local stock image missing; attempting on-demand download from GitHub..."
+      download_family_images "$family" || {
+        echo "[!] Failed to download stock DTBO image from GitHub; refusing write."
+        exit 17
+      }
+      stock="$(static_stock_image_for_recovery "$slot" "$family" 2>/dev/null || true)"
+    fi
+    [ -n "$stock" ] && [ -f "$stock" ] || {
+      echo "[!] Exact stock DTBO image is unavailable; refusing write."
+      exit 17
+    }
+    target_img="$stock"
+    target_sha="$stock_sha"
+  else
+    stock="$(stock_image_for_family "$family")" || exit 17
+    target_img="$(profile_image_for_family "$family" "$TARGET")" || exit 17
+    target_sha="$(profile_sha_for_family "$family" "$TARGET")" || exit 17
+  fi
 fi
 
 rescue_ready=0

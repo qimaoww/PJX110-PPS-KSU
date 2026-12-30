@@ -69,7 +69,7 @@ case "$profile" in
   pps33|pps55)
     if [ "$management_mode" = "full_static" ]; then
       stock_sha="$(stock_sha_for_family "$family")" || exit 0
-      stock="$(stock_image_for_family "$family")" || exit 0
+      stock="$(static_stock_image_for_recovery "$slot" "$family")" || exit 0
       source_label="$(dtbo_family_label "$family")"
     else
       source_label="dynamic $management_mode / $(system_firmware_version)"

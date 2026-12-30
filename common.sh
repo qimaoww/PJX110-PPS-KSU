@@ -36,3 +36,5 @@ fi
 . "$_PPS_LIB_DIR/dtbo_io.sh"
 # shellcheck disable=SC1091
 . "$_PPS_LIB_DIR/dtbo_rescue.sh"
+# shellcheck disable=SC1091
+. "$_PPS_LIB_DIR/dtbo_download.sh"

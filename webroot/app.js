@@ -209,18 +209,22 @@ function ask(action) {
     $('confirmText').textContent = `${controls.otaPatch ? '仅为 OTA 换入的新原厂 DTBO 启用补丁。' : ''}检测驱动、DTBO 与 AVB，并保存精确原厂备份和救援快照。本操作不写入分区。`;
     $('confirmBtn').textContent = action.type === 'recheck' ? '重新检测' : '检测并启用';
   } else if (action.type === 'selectStatic') {
-    $('confirmTitle').textContent = '使用内置全分区模式';
-    $('confirmText').textContent = '校验当前槽的原厂、33W 和 55W 内置镜像。仅记录选择，不写入分区。';
-    $('confirmBtn').textContent = '选择全分区';
+    const needDownload = !controls.staticComplete && controls.staticDownload;
+    $('confirmTitle').textContent = needDownload ? '下载并使用全分区模式' : '使用全分区模式';
+    $('confirmText').textContent = needDownload
+      ? '将从 GitHub 下载当前固件完整镜像集（约 1 MB）并校验 SHA256 与 AVB。仅下载并记录选择，不写入分区。'
+      : '校验当前槽的原厂、33W 和 55W 完整镜像。仅记录选择，不写入分区。';
+    $('confirmBtn').textContent = needDownload ? '下载并启用' : '选择全分区';
   } else if (action.type === 'promote') {
     $('confirmTitle').textContent = '切换全分区模式';
     $('confirmText').textContent = '重新生成并校验三个完整镜像。仅切换管理模式，不写入分区。';
     $('confirmBtn').textContent = '确认切换';
   } else {
     const stock = action.target === 'stock';
+    const needStockDownload = stock && !controls.staticStock && controls.staticDownload;
     $('confirmTitle').textContent = `${stock ? '恢复' : '切换'}${profileName(action.target)}`;
     const tested = String(snapshot.dtbo_family || '') === 'PJX110_16.0.2.400';
-    $('confirmText').textContent = `仅写入当前 ${dash(snapshot.slot)} 槽 DTBO，保留 AVB 并回读校验。${stock ? '' : tested ? '' : '当前固件的 PPS 未经实机验证。'}${action.target === 'pps55' ? '需 5A PPS 充电器与线材。' : ''}完成后需重启。`;
+    $('confirmText').textContent = `${needStockDownload ? '本地原厂镜像缺失，将先从 GitHub 下载并校验后恢复。' : ''}仅写入当前 ${dash(snapshot.slot)} 槽 DTBO，保留 AVB 并回读校验。${stock ? '' : tested ? '' : '当前固件的 PPS 未经实机验证。'}${action.target === 'pps55' ? '需 5A PPS 充电器与线材。' : ''}完成后需重启。`;
     $('confirmBtn').textContent = stock ? '恢复原厂' : '确认写入';
   }
   const dialog = $('confirmDialog');
@@ -243,7 +247,8 @@ async function applyAction() {
   actionBusy = true;
   activeRequest = action.type;
   phase = {enable:'正在检测补丁并备份原厂 DTBO…', recheck:'正在重新检测补丁…',
-    selectStatic:'正在校验内置镜像…', promote:'正在生成并校验全分区镜像…', profile:'正在写入并回读 DTBO，请勿重启。'}[action.type];
+    selectStatic:(!controls.staticComplete && controls.staticDownload) ? '正在从 GitHub 下载并校验镜像…' : '正在校验完整镜像…',
+    promote:'正在生成并校验全分区镜像…', profile:'正在写入并回读 DTBO，请勿重启。'}[action.type];
   $('actionDetails').hidden = true;
   $('actionDetails').open = false;
   ufcsPanel?.render();

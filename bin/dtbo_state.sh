@@ -62,6 +62,7 @@ runtime_patch_assets_compatible && runtime_assets_compatible=1
 dynamic_assets_complete=1
 static_assets_complete=0
 static_stock_available=0
+static_download_available=0
 family_text="$(dtbo_family_label "$family")"
 stock_sha="$(stock_sha_for_family "$family")"
 pps33_sha="$(pps33_sha_for_family "$family")"
@@ -76,8 +77,13 @@ if [ "$family" != "unknown" ] && [ "$state" != "unknown" ] && [ "$registered_pro
   if bundled_family_assets_valid "$family"; then
     # The complete set already verified stock's exact hash and footer.
     static_assets_complete=1; static_stock_available=1
-  elif bundled_stock_asset_valid "$family"; then
-    static_stock_available=1
+  else
+    if static_stock_image_for_recovery "$slot" "$family" >/dev/null 2>&1; then
+      static_stock_available=1
+    fi
+    if static_download_eligible "$slot" "$cur" "$family" 1; then
+      static_download_available=1
+    fi
   fi
   if [ "$state" = stock ] && [ "$static_assets_complete" = 1 ] && [ "$(full_stock_owner "$slot" "$cur")" = "$family" ]; then
     [ "$management_mode" != stock_idle ] || static_full_selectable=1
@@ -85,8 +91,18 @@ if [ "$family" != "unknown" ] && [ "$state" != "unknown" ] && [ "$registered_pro
       full_stock_patch_available=1
       patch_can_enable=1
     fi
-  fi
-  if [ "$state" = stock ] && [ "$static_assets_complete" = 0 ] && [ "$driver_compatible" = 1 ] && [ "$runtime_assets_compatible" = 1 ] && ota_patch_transition_allowed "$slot" "$cur"; then
+  elif [ "$state" = stock ] && [ "$static_assets_complete" = 0 ] && [ "$static_download_available" = 1 ]; then
+    static_full_selectable=1
+    if [ "$driver_compatible" = 1 ] && [ "$runtime_assets_compatible" = 1 ]; then
+      if ota_patch_transition_allowed "$slot" "$cur"; then
+        ota_patch_available=1
+        patch_can_enable=1
+      elif fresh_stock_patch_allowed "$slot" "$cur"; then
+        full_stock_patch_available=1
+        patch_can_enable=1
+      fi
+    fi
+  elif [ "$state" = stock ] && [ "$static_assets_complete" = 0 ] && [ "$driver_compatible" = 1 ] && [ "$runtime_assets_compatible" = 1 ] && ota_patch_transition_allowed "$slot" "$cur"; then
     ota_patch_available=1
     patch_can_enable=1
   fi
@@ -203,6 +219,7 @@ kv patch_runtime_assets_compatible "$runtime_assets_compatible"
 kv dynamic_assets_complete "$dynamic_assets_complete"
 kv static_assets_complete "$static_assets_complete"
 kv static_stock_available "$static_stock_available"
+kv static_download_available "$static_download_available"
 kv rescue_ready "$rescue_ready"
 kv rescue_path "$rescue_path"
 kv rescue_last_written_slot "$rescue_last_slot"

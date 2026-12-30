@@ -148,11 +148,32 @@ test('only an explicit trusted OTA stock offer allows manual patch enablement', 
   const s=controlState(d);
   assert.equal(s.mode,'full_static');assert.equal(s.canEnable,true);
   assert.equal(s.canProfile('pps33'),false);assert.equal(s.canRecheck,false);
-  assert.match(modeHint(s),/重装模块.*补丁模式/);
+  assert.match(modeHint(s),/下载全分区镜像.*补丁模式/);
   for(const invalid of [{state:'pps33'},{state:'unknown'},{static_assets_complete:'1'},
     {management_mode:'full_dynamic'},{ota_patch_available:'0'},{patch_can_enable:'0'},
     {patch_runtime_assets_compatible:'0'},{patch_driver_compatible:'0'},
     {trusted_slot_available:'0'},{trusted_slot_conflict:'1'},{sha256:'bad'}]) {
     assert.equal(controlState({...d,...invalid}).canEnable,false,JSON.stringify(invalid));
   }
+});
+test('on-demand GitHub download enables Full Mode selection and fresh Patch Mode without pre-bundled images', () => {
+  const fresh={...state(),management_mode:'stock_idle',static_assets_complete:'0',static_stock_available:'0',
+    static_download_available:'1',static_full_selectable:'1',full_stock_patch_available:'1',patch_can_enable:'1'};
+  const s=controlState(fresh);
+  assert.equal(s.canSelectStatic,true);
+  assert.equal(s.canEnable,true);
+  assert.equal(s.canProfile('pps33'),false);
+  assert.equal(s.canProfile('pps55'),false);
+  assert.equal(modeHint(s),'');
+  // Damaged full_static with download available allows re-selecting Full to re-download, still blocks PPS writes.
+  const brokenFull=controlState({...fresh,management_mode:'full_static',full_stock_patch_available:'0',patch_can_enable:'0'});
+  assert.equal(brokenFull.canSelectStatic,true);
+  assert.equal(brokenFull.canProfile('pps33'),false);
+  assert.match(modeHint(brokenFull),/GitHub/);
+  // restore_only without local stock still permits stock restore via on-demand download.
+  const restoreDl=controlState({...state(),state:'pps55',management_mode:'restore_only',static_assets_complete:'0',
+    static_stock_available:'0',static_download_available:'1'});
+  assert.equal(restoreDl.canProfile('stock'),true);
+  assert.equal(restoreDl.canProfile('pps33'),false);
+  assert.match(modeHint(restoreDl),/GitHub/);
 });
