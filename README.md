@@ -96,6 +96,6 @@ OTA 升级到其他受支持的官方固件后，点击「全分区模式」即�
 
 ## 许可协议
 
-- 本项目用户态部分（WebUI、Shell 控制脚本、`onepps_ctld` 免 Root 守护进程、偏移表、构建与测试脚本及文档）采用 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**（`LicenseRef-MITNC-1.0`）发布。
+- 本项目用户态部分（WebUI、Shell 控制脚本、`onepps_ctld` KSU 联动守护进程、偏移表、构建与测试脚本及文档）采用 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**（`LicenseRef-MITNC-1.0`）发布。
 - Linux 内核模块源码与产物（`src/zeroflash/` 与 `ko/pjx110_pps_runtime.ko`）因对接 Linux 内核 `EXPORT_SYMBOL_GPL` 接口，单独适用 **[GPL-2.0-only](LICENSES/GPL-2.0-only.txt)**（与模块 `.modinfo` 中 `license=GPL` 声明一致）。
 - 第三方组件与参考声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
