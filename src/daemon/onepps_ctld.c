@@ -8,7 +8,7 @@
  * Security model:
  *  1. Peer credentials verified via kernel SO_PEERCRED: only uid 0 or the exact
  *     appId of "io.github.qimaoww.onepps" from /data/system/packages.list is accepted.
- *  2. Strict 14-action allowlist (dynamic PPS + UFCS + read-only diag + KSU-linked DTBO + reboot)
+ *  2. Strict 18-action allowlist (dynamic PPS + UFCS + battery unlock + read-only diag + KSU-linked DTBO + reboot)
  *     with strict parameter validation.
  *  3. Direct execve("/system/bin/sh", argv, envp) - zero shell string interpolation.
  *  4. Immediately refuses requests if module disable/remove marker exists.
@@ -399,12 +399,42 @@ static int check_peer_authorized(int cfd) {
     return 0;
 }
 
+static int is_digits_max(const char *s, size_t max_len) {
+    if (s == NULL || *s == '\0') return 0;
+    size_t n = 0;
+    while (s[n]) {
+        if (s[n] < '0' || s[n] > '9') return 0;
+        if (++n > max_len) return 0;
+    }
+    return 1;
+}
+
+static int is_batt_batch_csv(const char *s) {
+    if (s == NULL || *s == '\0') return 0;
+    int field = 0;
+    size_t d = 0;
+    for (size_t i = 0; s[i]; i++) {
+        char c = s[i];
+        if (c == ',') {
+            if (d == 0 || field >= 4) return 0;
+            field++;
+            d = 0;
+        } else if (c >= '0' && c <= '9') {
+            size_t cap = (field == 4) ? 3 : 4;
+            if (++d > cap) return 0;
+        } else {
+            return 0;
+        }
+    }
+    return field == 4 && d > 0;
+}
+
 static int parse_and_validate_cmd(char *line, char **out_action, char **out_arg1, char **out_arg2) {
     size_t len = c_strlen(line);
     while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r' || line[len - 1] == ' ')) {
         line[--len] = '\0';
     }
-    if (len == 0 || len > 48) return 0;
+    if (len == 0 || len > 64) return 0;
 
     char *action = line;
     char *arg1 = NULL;
@@ -422,7 +452,7 @@ static int parse_and_validate_cmd(char *line, char **out_action, char **out_arg1
             } else {
                 return 0; /* Reject > 2 spaces */
             }
-        } else if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) {
+        } else if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == ',')) {
             return 0;
         }
     }
@@ -430,7 +460,7 @@ static int parse_and_validate_cmd(char *line, char **out_action, char **out_arg1
     if (c_streq(action, "status") || c_streq(action, "disable") ||
         c_streq(action, "clear_fuse") || c_streq(action, "logs") ||
         c_streq(action, "diag") || c_streq(action, "dtbo_status") ||
-        c_streq(action, "reboot")) {
+        c_streq(action, "batt_unlock_status") || c_streq(action, "reboot")) {
         if (arg1 != NULL || arg2 != NULL) return 0;
     } else if (c_streq(action, "apply")) {
         if (arg1 == NULL || arg2 != NULL) return 0;
@@ -452,6 +482,20 @@ static int parse_and_validate_cmd(char *line, char **out_action, char **out_arg1
     } else if (c_streq(action, "dtbo_apply")) {
         if (arg1 == NULL || arg2 != NULL) return 0;
         if (!(c_streq(arg1, "stock") || c_streq(arg1, "pps33") || c_streq(arg1, "pps55"))) return 0;
+    } else if (c_streq(action, "batt_unlock_preset")) {
+        if (arg1 == NULL || arg2 != NULL) return 0;
+        if (!(c_streq(arg1, "stock") || c_streq(arg1, "standard"))) return 0;
+    } else if (c_streq(action, "batt_unlock_param")) {
+        if (arg1 == NULL || arg2 == NULL) return 0;
+        if (!(c_streq(arg1, "term") || c_streq(arg1, "shut") ||
+              c_streq(arg1, "fv_max") || c_streq(arg1, "fv_min") ||
+              c_streq(arg1, "fv_both") || c_streq(arg1, "dec_delta") ||
+              c_streq(arg1, "reserve_soc") || c_streq(arg1, "boot") ||
+              c_streq(arg1, "clear_deep") || c_streq(arg1, "clear_fuse"))) return 0;
+        if (!is_digits_max(arg2, 4)) return 0;
+    } else if (c_streq(action, "batt_unlock_batch")) {
+        if (arg1 == NULL || arg2 != NULL) return 0;
+        if (!is_batt_batch_csv(arg1)) return 0;
     } else {
         return 0;
     }
@@ -613,7 +657,7 @@ static void handle_client(int cfd, const char *ctl_path) {
         return;
     }
 
-    char req[64];
+    char req[80];
     size_t pos = 0;
     while (pos < sizeof(req) - 1) {
         char ch = 0;

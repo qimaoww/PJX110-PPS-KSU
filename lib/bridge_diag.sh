@@ -117,7 +117,14 @@ cmd_diag() {
     fast_chg_type otg_online usb_status typec_cc_orientation water_detected connector_temp \
     usb_temp1 usb_temp2 pd_svooc pps_max_watt adapter_id real_type usb_type
   diag_dump_sysfs_nodes /sys/class/oplus_chg/common oplus/common \
-    cool_down cpa_current_type cpa_supported_type parallel_chg_mos_status smart_charging_screenoff
+    cool_down cpa_current_type cpa_supported_type parallel_chg_mos_status smart_charging_screenoff \
+    dec_delta deep_dischg_counts deep_dischg_count_cali deep_dischg_ratio_thr
+  diag_dump_sysfs_nodes /proc/charger proc/charger dec_cv_cc reserve_soc_debug
+  diag_dump_sysfs_nodes /sys/module/oplus_batt_unlock/parameters oplus_batt_unlock \
+    ko_rev status failure_code cfi_hashes_match param_cfi_match module_pinned \
+    has_term has_shutdown has_fv_max has_fv_min \
+    active_term_mv active_shutdown_mv active_fv_max_mv active_fv_min_mv \
+    eff_term_mv eff_shutdown_mv eff_fv_max_mv eff_fv_min_mv
 
   echo ""
   echo "=== DIAG_KERNEL_DRIVER ==="
@@ -164,6 +171,7 @@ cmd_diag() {
 
   kv ksu_ko_sha256 "$(diag_hash_file "$MODDIR/ko/pjx110_pps_runtime.ko")"
   kv ksu_profiles_sha256 "$(diag_hash_file "$MODDIR/ko/zeroflash_profiles.tsv")"
+  kv ksu_batt_unlock_ko_sha256 "$(diag_hash_file "$MODDIR/ko/oplus_batt_unlock.ko")"
   kv apk_ko_sha256 "$(diag_hash_file /data/adb/onepps/devices/pjx110/pjx110_pps_runtime.ko)"
   kv apk_profiles_sha256 "$(diag_hash_file /data/adb/onepps/devices/pjx110/zeroflash_profiles.tsv)"
   kv apk_payload_stamp "$(read_node /data/adb/onepps/.apk_ver)"
@@ -190,6 +198,8 @@ cmd_diag() {
   diag_dump_file "ksu_module_prop" "$MODDIR/module.prop" 20
   diag_dump_file "zeroflash_conf" "/data/adb/PJX110_PPS_KSU/zeroflash.conf" 20
   diag_dump_file "ufcs_conf" "/data/adb/PJX110_PPS_KSU/ufcs.conf" 20
+  diag_dump_file "batt_unlock_conf" "/data/adb/PJX110_PPS_KSU/batt_unlock/config.conf" 20
+  diag_dump_file "batt_unlock_fuse" "/data/adb/PJX110_PPS_KSU/batt_unlock/boot.fuse" 20
   diag_dump_file "zeroflash_fuse" "/data/adb/PJX110_PPS_KSU/zeroflash.fuse" 20
   diag_dump_file "zeroflash_pending" "/data/adb/PJX110_PPS_KSU/zeroflash.pending" 20
   diag_dump_file "boot_deferred" "/dev/.onepps_boot_deferred" 20
@@ -208,4 +218,5 @@ cmd_diag() {
   echo "=== DIAG_RUNTIME_LOG ==="
   diag_dump_file "onepps_runtime_log" "/data/adb/PJX110_PPS_KSU/onepps_runtime.log" 120
   diag_dump_file "zeroflash_log" "/data/adb/PJX110_PPS_KSU/zeroflash.log" 80
+  diag_dump_file "batt_unlock_log" "/data/adb/PJX110_PPS_KSU/batt_unlock/runtime.log" 80
 }

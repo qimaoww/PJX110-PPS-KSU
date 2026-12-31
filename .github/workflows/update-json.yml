@@ -1,0 +1,120 @@
+name: Update KernelSU update.json
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.3.0-rc15); leave empty for latest module release"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  update-json:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Generate update.json and changelog.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+          ASSET_PREFIX: PJX110-PPS-KSU
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys, urllib.request
+          from pathlib import Path
+
+          repo = os.environ["REPO"]
+          token = os.environ["GH_TOKEN"]
+          prefix = os.environ["ASSET_PREFIX"]
+          tag = os.environ["INPUT_TAG"].strip() if os.environ["EVENT_NAME"] == "workflow_dispatch" else os.environ["RELEASE_TAG"].strip()
+
+          def gh_get(path):
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}/{path}",
+                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "ksu-update-json"},
+              )
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  return json.loads(r.read().decode("utf-8"))
+
+          if tag:
+              rel = gh_get(f"releases/tags/{tag}")
+          else:
+              rels = gh_get("releases?per_page=20")
+              rel = next((r for r in rels if not r.get("draft") and re.match(r"^v\d+\.\d+\.\d+", r.get("tag_name", ""))), None)
+              if not rel:
+                  sys.exit("No v* module release found")
+              tag = rel["tag_name"]
+
+          if not re.match(r"^v\d+\.\d+\.\d+(?:-rc\d+)?$", tag):
+              print(f"Skipping non-module release tag: {tag}")
+              sys.exit(0)
+
+          expected_name = f"{prefix}-{tag}.zip"
+          zip_url = None
+          for asset in rel.get("assets", []):
+              if asset.get("name") == expected_name:
+                  zip_url = asset.get("browser_download_url")
+                  break
+          if not zip_url:
+              for asset in rel.get("assets", []):
+                  if asset.get("name", "").startswith(f"{prefix}-") and asset.get("name", "").endswith(".zip"):
+                      zip_url = asset.get("browser_download_url")
+                      break
+          if not zip_url:
+              sys.exit(f"No {prefix}-*.zip asset found in release {tag}")
+
+          # Read integer versionCode from module.prop at the tagged commit (fallback to HEAD)
+          prop_text = ""
+          for ref in (tag, "HEAD"):
+              p = subprocess.run(["git", "show", f"{ref}:module.prop"], capture_output=True, text=True)
+              if p.returncode == 0 and p.stdout.strip():
+                  prop_text = p.stdout
+                  break
+          m_code = re.search(r"^versionCode=(\d+)\s*$", prop_text, re.M)
+          m_ver = re.search(r"^version=(.+?)\s*$", prop_text, re.M)
+          if not m_code:
+              sys.exit("versionCode integer not found in module.prop")
+          version_code = int(m_code.group(1))
+          version = m_ver.group(1).strip() if m_ver else tag
+
+          update_obj = {
+              "version": version,
+              "versionCode": version_code,
+              "zipUrl": zip_url,
+              "changelog": f"https://raw.githubusercontent.com/{repo}/main/changelog.md",
+          }
+          Path("update.json").write_text(json.dumps(update_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+          body = (rel.get("body") or "").replace("\r\n", "\n").strip()
+          if not body:
+              body = f"## {prefix} {version}\n\n- Release `{tag}`"
+          Path("changelog.md").write_text(body + "\n", encoding="utf-8", newline="\n")
+          print("Generated update.json:", json.dumps(update_obj, ensure_ascii=False))
+          PY
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet update.json changelog.md; then
+            echo "No changes to update.json or changelog.md"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update.json changelog.md
+          VER="$(python3 -c 'import json; print(json.load(open("update.json"))["version"])')"
+          git commit -m "chore(release): update KernelSU update.json for ${VER} [skip ci]"
+          git push origin main

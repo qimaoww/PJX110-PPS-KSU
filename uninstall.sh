@@ -12,6 +12,9 @@ fi
 if [ -f "$MODDIR/bin/zeroflash_control.sh" ]; then
   sh "$MODDIR/bin/zeroflash_control.sh" restore || echo '[!] Dynamic runtime restore failed; reboot to clear the override.'
 fi
+if [ -f "$MODDIR/bin/batt_unlock_control.sh" ]; then
+  sh "$MODDIR/bin/batt_unlock_control.sh" restore || echo '[!] Battery unlock runtime restore failed; reboot to clear the override.'
+fi
 
 device_ok || exit 0
 

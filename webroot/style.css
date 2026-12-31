@@ -298,6 +298,78 @@ pre, code { font-family: ui-monospace, Consolas, monospace; }
 pre { max-height: 54vh; margin: 8px 0 0; background: var(--inset); border-radius: 12px; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; font-size: 12px; line-height: 1.65; padding: 14px; }
 details p { font-size: 13px; line-height: 1.7; }
 dialog { color: var(--ink); background: var(--card); border: 0; padding: 0; width: min(360px, calc(100% - 32px)); max-width: none; border-radius: var(--radius); }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { background: #0e172c80; backdrop-filter: blur(4px); overflow: hidden; overscroll-behavior: contain; }
+
+/* Battery Capacity Unlock Card & Dialogs */
+.chip.accent { color: var(--accent); }
+.bu-card { display: flex; flex-direction: column; gap: 10px; align-self: start; }
+.bu-seg {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px; padding: 3px; border-radius: 14px; background: var(--inset);
+}
+.bu-seg-btn {
+  min-height: 36px; border-radius: 11px; background: transparent;
+  font-size: 13.5px; font-weight: 700; color: var(--muted);
+}
+.bu-seg-btn.selected { background: var(--blue); color: #fff; }
+.bu-rows { display: flex; flex-direction: column; }
+.bu-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer;
+}
+.bu-row-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bu-row-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+.bu-row-sub { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.bu-row-sub.warn-sub { color: var(--danger); }
+.bu-pill {
+  flex: none; min-width: 92px; min-height: 30px; padding: 0 10px; border-radius: 10px;
+  background: var(--inset); color: var(--muted); font-size: 12px; font-weight: 700;
+}
+.bu-pill.active { background: var(--tint); color: var(--accent); }
+.bu-toggles { border-top: 1px solid var(--line); padding-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+.bu-deep-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 0 2px; border-top: 1px solid var(--line);
+}
+.bu-badge {
+  display: inline-block; padding: 3px 10px; border-radius: 8px; margin-bottom: 8px;
+  font-size: 11px; font-weight: 700; background: var(--tint); color: var(--accent);
+}
+.bu-badge.amber { background: var(--pill-amber-bg); color: var(--pill-amber-fg); }
+.bu-badge.green { background: var(--pill-green-bg); color: var(--pill-green-fg); }
+.bu-confirm-list { margin: 10px 0 18px; display: flex; flex-direction: column; gap: 6px; }
+.bu-confirm-list p { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.bu-primary { background: var(--blue); color: #fff; }
+.bu-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0 10px; }
+.bu-chip { min-height: 34px; border-radius: 10px; background: var(--tint); color: var(--accent); font-size: 12px; font-weight: 700; }
+.bu-chip.selected { background: var(--blue); color: #fff; }
+.bu-input-box {
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px;
+  border-radius: 12px; background: var(--inset);
+}
+.bu-input-box input {
+  flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent;
+  color: var(--ink); font: 700 max(1rem, 16px)/1.2 inherit; outline: none;
+}
+.bu-unit { font-size: 12px; font-weight: 600; color: var(--muted); flex: none; }
+.bu-sync-row { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--inset); font-size: 13px; }
+.bu-hint { margin: 10px 0 4px; font-size: 12px; color: var(--amber); line-height: 1.5; }
+.bu-err { margin: 4px 0 12px; font-size: 12px; color: var(--danger); min-height: 16px; }
+.bu-err:empty { margin: 0 0 10px; min-height: 0; }
+.bu-batch-fields { display: flex; flex-direction: column; gap: 7px; margin: 12px 0 10px; }
+.bu-batch-row {
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px;
+  border-radius: 11px; background: var(--inset); font-size: 13px; font-weight: 600;
+}
+.bu-batch-row span { flex: 1; min-width: 0; }
+.bu-batch-row input {
+  width: 78px; min-height: 36px; border: 0; background: transparent; text-align: right;
+  color: var(--ink); font: 700 max(1rem, 15px)/1.2 inherit; outline: none;
+}
+.bu-batch-row small { color: var(--muted); font-size: 11.5px; }
+.bu-batch-quick { display: grid; grid-template-columns: 1.6fr 1fr; gap: 6px; margin-bottom: 10px; }
+.bu-sr-only { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; margin: -1px; border: 0; padding: 0; }
 .help-btn {
   display: grid; place-items: center; position: relative; flex: none;
   width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%;
@@ -306,7 +378,6 @@ dialog { color: var(--ink); background: var(--card); border: 0; padding: 0; widt
 .help-btn::after { content: ""; position: absolute; inset: -13px; }
 .help-dialog p { margin-top: 12px; font-size: 14px; line-height: 1.65; color: var(--muted); }
 .help-dialog button { width: 100%; margin-top: 18px; min-height: 44px; background: var(--tint); color: var(--accent); }
-dialog::backdrop { background: #0e172c80; backdrop-filter: blur(4px); }
 .dialog-inner { padding: 22px; }
 #confirmText { color: var(--muted); margin: 12px 0 20px; line-height: 1.75; font-size: 14px; }
 .dialog-actions button { min-height: 46px; font-size: 14px; }

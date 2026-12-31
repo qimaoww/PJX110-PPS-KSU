@@ -20,6 +20,9 @@ while [ "$count" -lt 90 ]; do
     else
       zf_rc=0
     fi
+    if [ -f "$MODDIR/bin/batt_unlock_control.sh" ]; then
+      sh "$MODDIR/bin/batt_unlock_control.sh" boot >/dev/null 2>&1 || true
+    fi
     [ "$ufcs_rc" -eq 0 ] && exit "$zf_rc"
     exit "$ufcs_rc"
   fi

@@ -137,6 +137,55 @@
     <p class="hint" id="ufcsHint" role="status">正在读取接口…</p>
   </section>
 
+  <section class="card bu-card" id="buCard" aria-label="电池解容控制" hidden>
+    <div class="row heading">
+      <h2>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4M11 9.5 8.5 12h3L10 14.5"/></svg>
+        电池解容<button class="help-btn" type="button" aria-label="电池解容说明" aria-controls="buHelp" aria-haspopup="dialog">?</button>
+      </h2>
+      <span class="chip" id="buStatus" role="status">读取中</span>
+    </div>
+    <div class="zf-reboot-banner danger" id="buFuseBanner" role="alert" hidden>
+      <span>上次开机解容未完成，已熔断保护</span>
+      <button class="zf-reboot-btn" id="buClearFuseBtn" type="button">清除</button>
+    </div>
+    <div class="bu-seg" role="group" aria-label="电池解容挡位">
+      <button class="bu-seg-btn" id="buSegStock" type="button">原厂</button>
+      <button class="bu-seg-btn" id="buSegStd" type="button">标准</button>
+      <button class="bu-seg-btn" id="buSegCustom" type="button">自定义</button>
+    </div>
+    <div class="bu-rows">
+      <div class="bu-row" id="buRowTerm">
+        <div class="bu-row-left"><span class="bu-row-title">电量计截止电压</span><span class="bu-row-sub" id="buSubTerm">GAUGE_TERM_VOLTAGE</span></div>
+        <button class="bu-pill" id="buPillTerm" type="button">厂商策略</button>
+      </div>
+      <div class="bu-row" id="buRowShut">
+        <div class="bu-row-left"><span class="bu-row-title">软件关机电压</span><span class="bu-row-sub" id="buSubShut">GAUGE_SHUTDOWN_VOLTAGE</span></div>
+        <button class="bu-pill" id="buPillShut" type="button">厂商策略</button>
+      </div>
+      <div class="bu-row" id="buRowFvMax">
+        <div class="bu-row-left"><span class="bu-row-title">浮充电压上限</span><span class="bu-row-sub" id="buSubFvMax">FV_MAX</span></div>
+        <button class="bu-pill" id="buPillFvMax" type="button">厂商策略</button>
+      </div>
+      <div class="bu-row" id="buRowFvMin">
+        <div class="bu-row-left"><span class="bu-row-title">浮充电压下限</span><span class="bu-row-sub" id="buSubFvMin">FV_MIN</span></div>
+        <button class="bu-pill" id="buPillFvMin" type="button">厂商策略</button>
+      </div>
+      <div class="bu-row" id="buRowDec">
+        <div class="bu-row-left"><span class="bu-row-title">浮充降压修正</span><span class="bu-row-sub" id="buSubDec">dec_delta</span></div>
+        <button class="bu-pill" id="buPillDec" type="button">厂商策略</button>
+      </div>
+    </div>
+    <div class="bu-toggles">
+      <label class="row switch-row" id="buBootRow" for="buBootApply" hidden><span>开机自动保持</span><input class="switch-input" id="buBootApply" type="checkbox" role="switch"></label>
+      <label class="row switch-row" id="buReserveRow" for="buReserveOff" hidden><span>解除 3% 预留电量</span><input class="switch-input" id="buReserveOff" type="checkbox" role="switch"></label>
+    </div>
+    <div class="bu-deep-row" id="buDeepRow" hidden>
+      <span class="bu-row-title">重置深放计数</span>
+      <button class="bu-pill active" id="buDeepClearBtn" type="button">清零</button>
+    </div>
+  </section>
+
   <div class="utility">
     <details class="card" id="diagnostics">
       <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6m7 6V4m7 16V9"/></svg>状态详情</summary>
@@ -151,7 +200,7 @@
       <div class="kv"><span>Root 连接</span><code id="bridgeStatus">—</code></div>
       <div class="kv"><span>动态模式状态</span><code id="zfLabel">—</code></div>
       <div class="kv"><span>内核驱动 (.ko)</span><code id="zfKoStatus">—</code></div>
-      <div class="kv"><span>模块版本</span><code>v1.3.0-rc9</code></div>
+      <div class="kv"><span>模块版本</span><code>v1.3.0-rc15</code></div>
       <h3>充电测量</h3>
       <div class="kv"><span>Cell 1 / Cell 2</span><code id="cells">—</code></div>
       <div class="kv"><span>Cell 来源</span><code id="cellSource">—</code></div>
@@ -226,6 +275,71 @@ sh /data/adb/PJX110_PPS_KSU/rescue/restore_stock.sh restore last</pre>
       <button id="zfRebootConfirmBtn" type="button">立即重启</button>
     </div>
   </div>
+</dialog>
+<dialog class="help-dialog" id="buHelp" closedby="any" aria-labelledby="buHelpTitle">
+  <form method="dialog" class="dialog-inner">
+    <h2 id="buHelpTitle">电池解容说明</h2>
+    <p><strong>截止 / 关机电压</strong>：Ace 3 Pro 推荐 2850 / 2800 mV，过低可能跳过超级省电。</p>
+    <p><strong>浮充电压上下限</strong>：标准仅设 FV_MAX = 4520 mV，FV_MIN 自动跟随并保留过压保护（稳妥 ≤ 4525 mV，过高可能导致无法浮充）。</p>
+    <p><strong>浮充降压修正</strong>：dec_delta 仅在未覆盖上下限时生效，一般设为 FV_DEC 的正数值。</p>
+    <p><strong>预留与深放计数</strong>：可按需切换 3% 预留电量（reserve_soc）或归零电量计深放计数；开机自动保持自带防砖熔断，保留硬件过温与欠压保护。</p>
+    <button type="submit" autofocus>知道了</button>
+  </form>
+</dialog>
+<dialog class="bu-dialog" id="buConfirmDialog" closedby="any" aria-labelledby="buConfirmTitle">
+  <div class="dialog-inner">
+    <span class="bu-badge" id="buConfirmBadge"></span>
+    <h2 id="buConfirmTitle">确认操作</h2>
+    <div class="bu-confirm-list" id="buConfirmList"></div>
+    <div class="dialog-actions">
+      <button id="buConfirmCancel" type="button" autofocus>取消</button>
+      <button class="bu-primary" id="buConfirmOk" type="button">确认</button>
+    </div>
+  </div>
+</dialog>
+<dialog class="bu-dialog" id="buParamDialog" closedby="any" aria-labelledby="buParamTitle">
+  <form id="buParamForm" class="dialog-inner" novalidate>
+    <span class="bu-badge accent" id="buParamBadge"></span>
+    <h2 id="buParamTitle">自定义参数</h2>
+    <div class="bu-chips" id="buParamChips"></div>
+    <div class="bu-input-box">
+      <label class="bu-sr-only" for="buParamInput">电压数值</label>
+      <input id="buParamInput" type="text" inputmode="numeric" pattern="\d{1,4}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="0 = 厂商策略">
+      <span class="bu-unit" id="buParamUnit">mV</span>
+    </div>
+    <label class="row switch-row bu-sync-row" id="buParamSyncWrap" for="buParamSync" hidden>
+      <span id="buParamSyncLabel">同步修改浮充下限 (FV_MIN)</span>
+      <input class="switch-input" id="buParamSync" type="checkbox" role="switch" checked>
+    </label>
+    <p class="bu-hint" id="buParamHint"></p>
+    <p class="bu-err" id="buParamErr" role="alert" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="buParamCancel" type="button">取消</button>
+      <button class="bu-primary" type="submit">确认应用</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="bu-dialog" id="buBatchDialog" closedby="any" aria-labelledby="buBatchTitle">
+  <form id="buBatchForm" class="dialog-inner" novalidate>
+    <span class="bu-badge accent">0 = 厂商策略 · 留空保持原厂</span>
+    <h2 id="buBatchTitle">自定义解容参数</h2>
+    <div class="bu-batch-fields">
+      <label class="bu-batch-row"><span>电量计截止电压</span><input id="buBatchTerm" type="text" inputmode="numeric" pattern="\d{1,4}" autocomplete="off" enterkeyhint="next"><small>mV</small></label>
+      <label class="bu-batch-row"><span>软件关机电压</span><input id="buBatchShut" type="text" inputmode="numeric" pattern="\d{1,4}" autocomplete="off" enterkeyhint="next"><small>mV</small></label>
+      <label class="bu-batch-row"><span>浮充电压上限</span><input id="buBatchFvMax" type="text" inputmode="numeric" pattern="\d{1,4}" autocomplete="off" enterkeyhint="next"><small>mV</small></label>
+      <label class="bu-batch-row"><span>浮充电压下限</span><input id="buBatchFvMin" type="text" inputmode="numeric" pattern="\d{1,4}" autocomplete="off" enterkeyhint="next"><small>mV</small></label>
+      <label class="bu-batch-row"><span>浮充降压修正</span><input id="buBatchDec" type="text" inputmode="numeric" pattern="\d{1,3}" autocomplete="off" enterkeyhint="done"><small>mV</small></label>
+    </div>
+    <div class="bu-batch-quick">
+      <button class="bu-chip" id="buBatchFillStd" type="button">填入标准 (2850/2800/4520)</button>
+      <button class="bu-chip" id="buBatchFillZero" type="button">全部清零</button>
+    </div>
+    <p class="bu-err" id="buBatchErr" role="alert" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="buBatchCancel" type="button">取消</button>
+      <button class="bu-primary" type="submit">应用自定义</button>
+    </div>
+  </form>
 </dialog>
 <script type="module" src="./app.js"></script>
 </body>

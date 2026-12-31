@@ -13,6 +13,8 @@ UFCS_CONFIG="/data/adb/PJX110_PPS_KSU/ufcs.conf"
 . "$MODDIR/lib/bridge_telemetry.sh"
 # shellcheck disable=SC1091
 . "$MODDIR/lib/bridge_diag.sh"
+# shellcheck disable=SC1091
+. "$MODDIR/lib/batt_unlock.sh"
 
 cmd_status() {
   emit_common_telemetry
@@ -108,6 +110,7 @@ cmd_status() {
   kv boot_deferred_reason "$_boot_def_msg"
 
   emit_ufcs_status
+  batt_unlock_emit_status
 }
 
 zf_read_current() {
@@ -257,6 +260,18 @@ case "${1:-status}" in
     else
       /system/bin/sh "$MODDIR/bin/toggle.sh" "$_target"
     fi
+    ;;
+  batt_unlock_status)
+    batt_unlock_emit_status
+    ;;
+  batt_unlock_preset)
+    cmd_batt_unlock_preset "${2:-}"
+    ;;
+  batt_unlock_param)
+    cmd_batt_unlock_param "${2:-}" "${3:-}"
+    ;;
+  batt_unlock_batch)
+    cmd_batt_unlock_batch "${2:-}"
     ;;
   reboot)
     sync

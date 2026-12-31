@@ -9,6 +9,7 @@ case "$#:$1" in
   1:details.sh) seconds=8 ;;
   2:ufcs_control.sh) [ "$2" = status ] || exit 2; seconds=4 ;;
   2:zeroflash_control.sh) [ "$2" = status ] || exit 2; seconds=6 ;;
+  2:batt_unlock_control.sh) [ "$2" = status ] || exit 2; seconds=4 ;;
   *) exit 2 ;;
 esac
 # A native deadline bounds work even when the WebView loses its callback.
